@@ -28,6 +28,7 @@ from core.device_manager.manager import DeviceManager
 from core.lighting_engine.engine import LightingEngine
 from core.profiles.presets import ProfileManager
 from devices.elg_kaus.protocol import KAUS_LIGHTING_MODES
+from ui.setup_canvas import SetupCanvas
 
 DARK_QSS = """
 QMainWindow, QWidget {
@@ -127,6 +128,8 @@ class NexusMainWindow(QMainWindow):
         self.root_dir = root_dir
         self._preview_color = RgbColor(0, 255, 102)
         self._brightness = 100
+        self._selected_device_id = None
+        self._color_history = ["#00FF66", "#7CFFB2", "#B80024", "#00CFFF", "#FFFFFF"]
 
         self.setWindowTitle("NEXUS RGB — Universal Control Hub")
         self.resize(1160, 740)
@@ -222,6 +225,12 @@ class NexusMainWindow(QMainWindow):
         self.ov_summary_lbl.setWordWrap(True)
         sum_lay.addWidget(self.ov_summary_lbl)
         lay.addWidget(self.ov_summary_card)
+
+        map_card, map_lay = self._make_card("Visualização Interativa do Setup (Clique para selecionar)")
+        self.setup_canvas = SetupCanvas()
+        self.setup_canvas.deviceSelected.connect(self._on_canvas_device_selected)
+        map_lay.addWidget(self.setup_canvas)
+        lay.addWidget(map_card)
 
         self.ov_backends_card, bk_lay = self._make_card("Status dos Backends")
         self.ov_backends_lbl = QLabel()
@@ -422,6 +431,23 @@ class NexusMainWindow(QMainWindow):
             ],
         }
         self.diag_text.setPlainText(json.dumps(diag_payload, indent=2, ensure_ascii=False))
+        self._update_canvas()
+
+    def _update_canvas(self) -> None:
+        if hasattr(self, "setup_canvas"):
+            excluded = {d.device_id for d in self.dm.all_devices if self.engine.is_excluded(d.device_id)}
+            self.setup_canvas.set_state(
+                self.dm.all_devices,
+                self._preview_color.to_hex(),
+                self.engine.last_results,
+                excluded,
+                self._selected_device_id,
+            )
+
+    def _on_canvas_device_selected(self, device_id: str) -> None:
+        self._selected_device_id = device_id
+        self._update_canvas()
+        self.hdr_status.setText(f"Selecionado: {device_id}")
 
     def _on_hex_edited(self, text: str) -> None:
         try:
@@ -449,6 +475,7 @@ class NexusMainWindow(QMainWindow):
         self.lighting_feedback.setPlainText(
             "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
         )
+        self._update_canvas()
 
     def _apply_preset(self, preset) -> None:
         self.hex_input.setText(preset.primary_hex)
@@ -458,12 +485,14 @@ class NexusMainWindow(QMainWindow):
             f"Preset '{preset.name}':\n" +
             "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
         )
+        self._update_canvas()
 
     def _turn_off_all(self) -> None:
         results = self.engine.turn_off_all()
         self.lighting_feedback.setPlainText(
             "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
         )
+        self._update_canvas()
 
     def _apply_kaus_mode(self) -> None:
         mode_id = self.kaus_mode_combo.currentData()

@@ -19,6 +19,7 @@ NET_PACKET_ID_REQUEST_CONTROLLER_DATA = 1
 NET_PACKET_ID_REQUEST_PROTOCOL_VERSION = 40
 NET_PACKET_ID_SET_CLIENT_NAME = 50
 NET_PACKET_ID_RGBCONTROLLER_UPDATELEDS = 1050
+NET_PACKET_ID_RGBCONTROLLER_SETCUSTOMMODE = 1100
 NET_PACKET_ID_RGBCONTROLLER_UPDATEMODE = 1101
 
 OPENRGB_TYPE_MAP = {
@@ -99,6 +100,7 @@ class OpenRgbDeviceController(DeviceController):
         led_data = struct.pack("<BBBx", r, g, b) * max(1, self._num_leds)
         payload = struct.pack("<IH", 4 + 2 + len(led_data), max(1, self._num_leds)) + led_data
         try:
+            sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_SETCUSTOMMODE))
             sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_UPDATELEDS, payload))
             return ApplyResult(
                 ApplyStatus.SENT,
@@ -141,7 +143,8 @@ class OpenRgbBackend(BackendInterface):
             s.sendall(_pack_pkt(0, NET_PACKET_ID_SET_CLIENT_NAME, b"NEXUS RGB\x00"))
             s.sendall(_pack_pkt(0, NET_PACKET_ID_REQUEST_PROTOCOL_VERSION, struct.pack("<I", 3)))
             _, _, ver_payload = _recv_pkt(s)
-            proto_ver = struct.unpack("<I", ver_payload[:4])[0] if len(ver_payload) >= 4 else 0
+            server_ver = struct.unpack("<I", ver_payload[:4])[0] if len(ver_payload) >= 4 else 0
+            proto_ver = min(server_ver, 3)
 
             s.sendall(_pack_pkt(0, NET_PACKET_ID_REQUEST_CONTROLLER_COUNT))
             _, _, cnt_payload = _recv_pkt(s)
@@ -151,7 +154,7 @@ class OpenRgbBackend(BackendInterface):
             for idx in range(count):
                 s.sendall(_pack_pkt(idx, NET_PACKET_ID_REQUEST_CONTROLLER_DATA, struct.pack("<I", proto_ver)))
                 _, _, data = _recv_pkt(s)
-                ctrl = self._parse_controller(idx, data)
+                ctrl = self._parse_controller(idx, data, proto_ver)
                 if ctrl:
                     found.append(ctrl)
             self._controllers = found
@@ -161,7 +164,7 @@ class OpenRgbBackend(BackendInterface):
             self._status = f"unavailable (no OpenRGB SDK server on {self._host}:{self._port})"
             return []
 
-    def _parse_controller(self, idx: int, data: bytes) -> Optional[DeviceController]:
+    def _parse_controller(self, idx: int, data: bytes, proto_ver: int = 3) -> Optional[DeviceController]:
         try:
             off = 4  # data_size
             dev_type = struct.unpack_from("<i", data, off)[0]
@@ -177,14 +180,28 @@ class OpenRgbBackend(BackendInterface):
             modes: List[LightingModeInfo] = []
             for m_idx in range(num_modes):
                 m_name, off = _read_str(data, off)
-                off += 44  # skip mode metadata
+                # value(4), flags(4), speed_min(4), speed_max(4)
+                off += 16
+                if proto_ver >= 3:
+                    off += 8  # brightness_min(4), brightness_max(4)
+                # colors_min(4), colors_max(4), speed(4)
+                off += 12
+                if proto_ver >= 3:
+                    off += 4  # brightness(4)
+                # direction(4), color_mode(4)
+                off += 8
+                num_mode_colors = struct.unpack_from("<H", data, off)[0]
+                off += 2 + num_mode_colors * 4
                 modes.append(LightingModeInfo(mode_id=m_idx, name=m_name, supports_color=True))
             num_zones = struct.unpack_from("<H", data, off)[0]
             off += 2
             zones: List[str] = []
             for _ in range(num_zones):
                 z_name, off = _read_str(data, off)
+                # zone_type(4), leds_min(4), leds_max(4), leds_count(4)
                 off += 16
+                matrix_len = struct.unpack_from("<H", data, off)[0]
+                off += 2 + matrix_len
                 zones.append(z_name)
             num_leds = struct.unpack_from("<H", data, off)[0]
 
