@@ -1,0 +1,111 @@
+﻿=== MOTHERBOARD / SYSTEM ===
+
+
+Manufacturer : ASUSTeK COMPUTER INC.
+Product      : TUF GAMING A520M-PLUS II
+Version      : Rev X.0x
+
+
+
+
+
+
+Manufacturer : ASUS
+Model        : System Product Name
+
+
+
+
+=== GPU ===
+
+
+Name                 : NVIDIA GeForce RTX 3050
+AdapterCompatibility : NVIDIA
+PNPDeviceID          : PCI\VEN_10DE&DEV_2584&SUBSYS_41341458&REV_A1\4&7D659FE&0&0009
+
+
+
+
+=== RAM ===
+
+Manufacturer PartNumber             Capacity Speed
+------------ ----------             -------- -----
+Kingston     KF3200C16D4/8GX      8589934592  2400
+Kingston     KF3200C16D4/8GX      8589934592  2400
+
+
+
+=== USB / HID DEVICES ===
+
+Class    FriendlyName                                               InstanceId                                         
+-----    ------------                                               ----------                                         
+Keyboard Dispositivo de teclado HID                                 HID\VID_1A2C&PID_96F5&MI_01&COL04\8&29356368&0&0003
+Keyboard Dispositivo de teclado HID                                 HID\VID_1A2C&PID_96F5&MI_00\8&CAB59F&0&0000        
+Mouse    Mouse compatível com HID                                   HID\VID_248A&PID_8373&MI_00&COL01\8&26FFB57D&0&0000
+Keyboard Dispositivo de teclado HID                                 HID\VID_248A&PID_8373&MI_01\8&32877BB&0&0000       
+HIDClass Dispositivo de Entrada USB                                 USB\VID_045E&PID_028E&IG_00\7&3922CC15&0&00        
+USB      AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft) PCI\VEN_1022&DEV_43EC&SUBSYS_11421B21&REV_00\4&9...
+USB      USB Root Hub (USB 3.0)                                     USB\ROOT_HUB30\5&3A13028C&0&0                      
+HIDClass Dispositivo de Entrada USB                                 USB\VID_1A2C&PID_96F5&MI_01\7&A072E4A&0&0001       
+HIDClass Dispositivo de Entrada USB                                 USB\VID_1A2C&PID_96F5&MI_00\7&A072E4A&0&0000       
+Keyboard Dispositivo de teclado HID                                 HID\VID_1A2C&PID_96F5&MI_01&COL05\8&29356368&0&0004
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_248A&PID_8373&MI_02&COL01\8&20AEC607&0&0000
+HIDClass HID-compliant consumer control device                      HID\VID_248A&PID_8373&MI_00&COL02\8&26FFB57D&0&0001
+HIDClass XBOX Synthetic Gamepad Bus                                 SWD\SYNTHETICGAMEPADENUM\SYNTHETICGAMEPAD0         
+HIDClass HID-compliant consumer control device                      HID\VID_1A2C&PID_96F5&MI_01&COL01\8&29356368&0&0000
+USB      USB Root Hub (USB 3.0)                                     USB\ROOT_HUB30\5&150E5A2F&0&0                      
+Keyboard Dispositivo de teclado HID                                 HID\VID_1A2C&PID_96F5&MI_01&COL06\8&29356368&0&0005
+USB      USB Composite Device                                       USB\VID_0B05&PID_19AF\9876543210                   
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_248A&PID_8373&MI_02&COL02\8&20AEC607&0&0001
+USB      USB Root Hub (USB 3.0)                                     USB\ROOT_HUB30\5&DF3482E&0&0                       
+HIDClass Controlador de sistema compatível com HID                  HID\VID_248A&PID_8373&MI_00&COL03\8&26FFB57D&0&0002
+HIDClass Dispositivo de Entrada USB                                 USB\VID_248A&PID_8373&MI_00\7&29440572&0&0000      
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_0B05&PID_19AF&MI_02\8&2B7F078E&0&0000      
+HIDClass Dispositivo de Entrada USB                                 USB\VID_0B05&PID_19AF&MI_02\7&DE2EAF5&0&0002       
+HIDClass Controlador de sistema compatível com HID                  HID\VID_1A2C&PID_96F5&MI_01&COL02\8&29356368&0&0001
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_1A2C&PID_96F5&MI_01&COL07\8&29356368&0&0006
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_248A&PID_8373&MI_00&COL04\8&26FFB57D&0&0003
+USB      USB Composite Device                                       USB\VID_248A&PID_8373\6&25074F63&0&12              
+HIDClass Dispositivo de Entrada USB                                 USB\VID_248A&PID_8373&MI_01\7&29440572&0&0001      
+USB      AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft) PCI\VEN_1022&DEV_1639&SUBSYS_87E11043&REV_00\4&3...
+USB      AMD USB 3.10 eXtensible Host Controller - 1.10 (Microsoft) PCI\VEN_1022&DEV_1639&SUBSYS_87E11043&REV_00\4&3...
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_1A2C&PID_96F5&MI_01&COL03\8&29356368&0&0002
+HIDClass Controlador de jogo compatível com HID                     HID\VID_045E&PID_028E&IG_00\8&DD1E0C1&0&0000       
+HIDClass Dispositivo definido pelo fornecedor compatível com HID    HID\VID_248A&PID_8373&MI_00&COL05\8&26FFB57D&0&0004
+HIDClass Dispositivo de Entrada USB                                 USB\VID_248A&PID_8373&MI_02\7&29440572&0&0002      
+USB      USB Composite Device                                       USB\VID_1A2C&PID_96F5\6&25074F63&0&9               
+
+
+
+=== INSTALLED RGB SOFTWARE / SERVICES ===
+
+ Status Name                          DisplayName                                     
+ ------ ----                          -----------                                     
+Stopped CloudBackupRestoreSvc_793e464 Serviço de Backup e Restauração na Nuvem_793e464
+Stopped FuryContorller_Service        FuryContorller_Service                          
+Running logi_lamparray_service        Logitech LampArray Service                      
+Running SignalRgb.Service             SignalRgb.Service                               
+
+
+
+=== WINDOWS DYNAMIC LIGHTING ===
+
+
+AmbientLightingEnabled    : 0
+EffectType                : 5
+Brightness                : 100
+Speed                     : 8
+UseSystemAccentColor      : 0
+EffectMode                : 0
+Color2                    : 4284508232
+Color                     : 4280488424
+ControlledByForegroundApp : 0
+PSPath                    : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft\Lighting
+PSParentPath              : Microsoft.PowerShell.Core\Registry::HKEY_CURRENT_USER\Software\Microsoft
+PSChildName               : Lighting
+PSDrive                   : HKCU
+PSProvider                : Microsoft.PowerShell.Core\Registry
+
+
+
+
