@@ -155,6 +155,28 @@ def test_v4_api_server_endpoints():
         with urlopen(req_pol, timeout=5) as resp:
             out = json.loads(resp.read().decode("utf-8"))
             assert out["ok"] is True
+            assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+            assert resp.headers.get("X-Frame-Options") == "DENY"
+
+        # Security: reject foreign Origin (CSRF) & DNS rebinding Host
+        from urllib.error import HTTPError
+
+        for bad_hdrs in (
+            {"Origin": "https://evil.example"},
+            {"Host": "evil.example:6742"},
+            {"Sec-Fetch-Site": "cross-site"},
+        ):
+            bad_req = Request(f"{base}/api/state", headers=bad_hdrs, method="GET")
+            try:
+                urlopen(bad_req, timeout=5)
+                raise AssertionError(f"Expected 403 for {bad_hdrs}")
+            except HTTPError as err:
+                assert err.code == 403
+
+        # Security: path traversal cannot escape dist_dir
+        with urlopen(f"{base}/../../Windows/win.ini", timeout=5) as resp:
+            body = resp.read().decode("utf-8", errors="ignore")
+            assert "[fonts]" not in body.lower()
     finally:
         srv.shutdown()
         srv.server_close()

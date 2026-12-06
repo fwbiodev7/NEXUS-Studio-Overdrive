@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 logs/
 builds/
+build_temp_v4/
 captures/*.pcapng
 frontend/node_modules/
 frontend/dist/

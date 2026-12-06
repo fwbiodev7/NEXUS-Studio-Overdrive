@@ -76,32 +76,71 @@ class NexusBackendRuntime:
 
 
 def start_api_server(runtime: NexusBackendRuntime, dist_dir: Path, port: int = 0) -> tuple[ThreadingHTTPServer, int]:
+    dist_root = dist_dir.resolve()
+    max_body_bytes = 65536
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             pass
+
+        def _is_trusted_request(self) -> bool:
+            srv_port = self.server.server_address[1]
+            allowed_hosts = {f"127.0.0.1:{srv_port}", f"localhost:{srv_port}"}
+            host = (self.headers.get("Host") or "").strip().lower()
+            if host and host not in allowed_hosts:
+                return False
+            origin = (self.headers.get("Origin") or "").strip().lower()
+            if origin and origin not in {f"http://{h}" for h in allowed_hosts}:
+                return False
+            sec_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if sec_site and sec_site not in {"same-origin", "none"}:
+                return False
+            return True
+
+        def _send_security_headers(self) -> None:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self';",
+            )
 
         def _send_json(self, payload: Any, code: int = 200) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
+            self._send_security_headers()
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                pass
 
         def _read_json(self) -> Dict[str, Any]:
             n = int(self.headers.get("Content-Length", "0"))
+            if n < 0 or n > max_body_bytes:
+                raise ValueError("Payload size out of allowed bounds (max 64KB).")
             raw = self.rfile.read(n) if n > 0 else b"{}"
-            return json.loads(raw.decode("utf-8"))
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("JSON body must be an object.")
+            return data
 
         def do_OPTIONS(self) -> None:
+            if not self._is_trusted_request():
+                return self._send_json({"error": "Forbidden"}, 403)
             self.send_response(HTTPStatus.NO_CONTENT)
-            self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self._send_security_headers()
             self.end_headers()
 
         def do_GET(self) -> None:
+            if not self._is_trusted_request():
+                return self._send_json({"error": "Forbidden"}, 403)
             path = self.path.split("?")[0]
             if path == "/api/state":
                 return self._send_json(runtime.get_state())
@@ -113,11 +152,11 @@ def start_api_server(runtime: NexusBackendRuntime, dist_dir: Path, port: int = 0
             if path == "/api/diagnostics":
                 return self._send_json(runtime.get_state())
 
-            # Serve built frontend static files
+            # Serve built frontend static files (strictly confined to dist_root)
             rel = "index.html" if path == "/" else path.lstrip("/")
-            fpath = (dist_dir / rel).resolve()
-            if not str(fpath).startswith(str(dist_dir.resolve())) or not fpath.is_file():
-                fpath = dist_dir / "index.html"
+            fpath = (dist_root / rel).resolve()
+            if not fpath.is_relative_to(dist_root) or not fpath.is_file():
+                fpath = dist_root / "index.html"
             if fpath.is_file():
                 data = fpath.read_bytes()
                 ctype, _ = mimetypes.guess_type(str(fpath))
@@ -126,12 +165,18 @@ def start_api_server(runtime: NexusBackendRuntime, dist_dir: Path, port: int = 0
                 self.send_response(200)
                 self.send_header("Content-Type", ctype or "application/octet-stream")
                 self.send_header("Content-Length", str(len(data)))
+                self._send_security_headers()
                 self.end_headers()
-                self.wfile.write(data)
+                try:
+                    self.wfile.write(data)
+                except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                    pass
             else:
                 self._send_json({"error": "Frontend dist not built"}, 404)
 
         def do_POST(self) -> None:
+            if not self._is_trusted_request():
+                return self._send_json({"error": "Forbidden"}, 403)
             path = self.path.split("?")[0]
             try:
                 body = self._read_json()
