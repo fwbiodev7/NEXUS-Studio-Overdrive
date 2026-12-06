@@ -145,30 +145,82 @@ export const deviceSpritePath = (category: string, name: string): string => {
 
 export const PixelRoomInteractive: React.FC<{
   colorHex: string;
+  ambientHex?: string;
+  effectId?: string;
   onSelectPage: (page: "control" | "studio" | "sync" | "performance" | "bridge") => void;
-}> = ({ colorHex, onSelectPage }) => (
-  <div className="pixel-room-wrap">
-    <img src="/assets/pixel-room.webp" alt="NEXUS Pixel Room" className="pixel-room-img" />
-    <div className="pixel-room-aura" style={{ background: `radial-gradient(circle at 55% 55%, ${colorHex}, transparent 72%)` }} />
-    <div className="scanlines" />
+}> = ({ colorHex, ambientHex, effectId = "static", onSelectPage }) => {
+  const animClass =
+    effectId === "rainbow" || effectId === "color_cycle" || effectId === "dl_arconte"
+      ? "anim-rainbow"
+      : effectId !== "static"
+        ? "anim-pulse"
+        : "";
+  const roomTint = ambientHex || colorHex;
 
-    <button className="hotspot" style={{ left: "50%", top: "48%" }} onClick={() => onSelectPage("studio")} title="Abrir Lighting Studio">
-      <span className="hotspot-dot" /> Monitor · Studio
-    </button>
-    <button className="hotspot" style={{ left: "48%", top: "73%" }} onClick={() => onSelectPage("sync")} title="Teclado Semico (Somente leitura)">
-      <span className="hotspot-dot" /> Teclado
-    </button>
-    <button className="hotspot" style={{ left: "65%", top: "74%" }} onClick={() => onSelectPage("control")} title="Configurar ELG KAUS Wireless">
-      <span className="hotspot-dot" /> ELG KAUS
-    </button>
-    <button className="hotspot" style={{ left: "83%", top: "48%" }} onClick={() => onSelectPage("sync")} title="ASUS TUF + Kingston Fury">
-      <span className="hotspot-dot" /> PC · Aura & RAM
-    </button>
-    <button className="hotspot" style={{ left: "83%", top: "64%" }} onClick={() => onSelectPage("performance")} title="Telemetria RTX 3050">
-      <span className="hotspot-dot" /> RTX 3050
-    </button>
-    <button className="hotspot" style={{ left: "26%", top: "68%" }} onClick={() => onSelectPage("bridge")} title="NEXUS Bridge 5V ARGB">
-      <span className="hotspot-dot" /> Mesa · Bridge
-    </button>
-  </div>
-);
+  return (
+    <div className="pixel-room-wrap">
+      <img src="/assets/pixel-room.webp" alt="NEXUS Pixel Room" className="pixel-room-img" />
+      {/* World ambiance over window & room atmosphere */}
+      <div
+        className="pixel-room-aura"
+        style={{ background: `radial-gradient(circle at 50% 34%, ${roomTint}, transparent 74%)` }}
+      />
+      {/* Individual component lighting masks over original art */}
+      <div
+        className={`zone-mask ${animClass}`}
+        style={{
+          left: "37%", top: "38%", width: "25%", height: "25%",
+          background: `radial-gradient(circle, ${colorHex} 0%, transparent 75%)`,
+        }}
+      />
+      <div
+        className={`zone-mask ${animClass}`}
+        style={{
+          left: "38%", top: "68%", width: "23%", height: "9%",
+          background: `linear-gradient(90deg, ${colorHex}, ${roomTint})`,
+        }}
+      />
+      <div
+        className={`zone-mask ${animClass}`}
+        style={{
+          left: "61%", top: "69%", width: "8%", height: "8%",
+          background: `radial-gradient(circle, ${colorHex} 0%, transparent 75%)`,
+        }}
+      />
+      <div
+        className={`zone-mask ${animClass}`}
+        style={{
+          left: "24%", top: "59%", width: "10%", height: "16%",
+          background: `radial-gradient(circle, ${roomTint} 0%, transparent 75%)`,
+        }}
+      />
+      <div
+        className={`zone-mask ${animClass}`}
+        style={{
+          left: "73%", top: "40%", width: "20%", height: "31%",
+          background: `radial-gradient(circle, ${colorHex} 0%, ${roomTint} 55%, transparent 80%)`,
+        }}
+      />
+      <div className="scanlines" />
+
+      <button className="hotspot" style={{ left: "50%", top: "51%" }} onClick={() => onSelectPage("studio")} title="Abrir Lighting Studio">
+        <span className="hotspot-dot" /> Monitor · Studio
+      </button>
+      <button className="hotspot" style={{ left: "49%", top: "74%" }} onClick={() => onSelectPage("sync")} title="Teclado Semico (Somente leitura)">
+        <span className="hotspot-dot" /> Teclado
+      </button>
+      <button className="hotspot" style={{ left: "65%", top: "74%" }} onClick={() => onSelectPage("control")} title="Configurar ELG KAUS Wireless">
+        <span className="hotspot-dot" /> ELG KAUS
+      </button>
+      <button className="hotspot" style={{ left: "83%", top: "48%" }} onClick={() => onSelectPage("sync")} title="ASUS TUF + Kingston Fury">
+        <span className="hotspot-dot" /> PC · Aura & RAM
+      </button>
+      <button className="hotspot" style={{ left: "83%", top: "61%" }} onClick={() => onSelectPage("performance")} title="Telemetria RTX 3050">
+        <span className="hotspot-dot" /> RTX 3050
+      </button>
+      <button className="hotspot" style={{ left: "29%", top: "68%" }} onClick={() => onSelectPage("bridge")} title="NEXUS Bridge 5V ARGB">
+        <span className="hotspot-dot" /> Headset · Bridge
+      </button>
+    </div>
+  );
+};

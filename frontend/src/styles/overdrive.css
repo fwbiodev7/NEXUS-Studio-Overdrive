@@ -9,8 +9,8 @@
   --primary-dim: #00a846;
   --primary-soft: rgba(0, 255, 102, 0.14);
   --highlight: #b8ffd5;
-  --text: #eef7f2;
-  --muted: #84a090;
+  --text: #f2f9f5;
+  --muted: #9eb8a8;
   --warn: #f5b942;
   --err: #ff4d6d;
 }
@@ -120,7 +120,7 @@ html, body, #root {
   display: flex; align-items: center; gap: 7px;
 }
 .kpi-val { font-family: "Consolas", monospace; font-size: 18px; font-weight: 800; color: var(--text); }
-.muted { color: var(--muted); font-size: 11.5px; }
+.muted { color: var(--muted); font-size: 12px; line-height: 1.4; }
 
 /* Cinematic Hero Banner with Real Pixel Art Background */
 .hero {
@@ -163,8 +163,24 @@ html, body, #root {
 }
 .pixel-room-aura {
   position: absolute; inset: 0; pointer-events: none;
-  mix-blend-mode: screen; opacity: 0.22;
-  transition: background 0.35s ease;
+  mix-blend-mode: screen; opacity: 0.24;
+  transition: background 0.35s ease, opacity 0.35s ease;
+}
+.zone-mask {
+  position: absolute; pointer-events: none;
+  mix-blend-mode: color; opacity: 0.55;
+  border-radius: 8px;
+  transition: background 0.3s ease, opacity 0.3s ease;
+}
+.zone-mask.anim-pulse { animation: maskPulse 2.4s infinite ease-in-out; }
+.zone-mask.anim-rainbow { animation: maskHue 4s infinite linear; }
+@keyframes maskPulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 0.25; }
+}
+@keyframes maskHue {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
 }
 .scanlines {
   position: absolute; inset: 0; pointer-events: none;

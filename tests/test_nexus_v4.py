@@ -7,8 +7,23 @@ from app.api_server import NexusBackendRuntime, start_api_server
 from core.bridge.esp32_sim import BRIDGE_MAGIC, NexusBridgeSimulator, encode_bridge_frame
 from core.capability_manager.models import ApplyResult, ApplyStatus, CapabilityState, DeviceCapabilities, DeviceInfo, RgbColor
 from core.device_manager.manager import DeviceManager
+from core.effects.library import EFFECT_LIBRARY
 from core.sync.policy import SyncPolicy, SyncPolicyManager
 from core.worlds.themes import NEXUS_WORLDS
+
+
+def test_overdrive_assets_complete():
+    assets = Path(__file__).resolve().parent.parent / "frontend" / "public" / "assets"
+    assert (assets / "pixel-room.webp").stat().st_size > 10_000
+    assert (assets / "nyx-mascot.png").stat().st_size > 2_000
+    for w in NEXUS_WORLDS:
+        p = assets / "worlds" / f"{w.world_id}.webp"
+        assert p.is_file() and p.stat().st_size > 500, f"Missing world banner: {w.world_id}"
+    for e in EFFECT_LIBRARY:
+        p = assets / "effects" / f"{e.effect_id}.webp"
+        assert p.is_file() and p.stat().st_size > 200, f"Missing effect thumb: {e.effect_id}"
+    for hw in ("mouse", "keyboard", "mobo", "ram", "gpu", "esp32"):
+        assert (assets / "hardware" / f"{hw}.png").is_file()
 
 
 def test_bridge_simulator_5v_safety_and_brg3_packet():

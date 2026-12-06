@@ -93,6 +93,7 @@ export default function App() {
   const [globalHex, setGlobalHex] = useState("#00FF66");
   const [brightness, setBrightness] = useState(100);
   const [activeWorldId, setActiveWorldId] = useState("dl_deus_das_historias");
+  const [activeEffectId, setActiveEffectId] = useState("dl_deus_das_historias");
   const [activeCollection, setActiveCollection] = useState("DARKLIGHT");
   const [activeEffectCategory, setActiveEffectCategory] = useState("Todos");
   const [toast, setToast] = useState("");
@@ -184,6 +185,7 @@ export default function App() {
 
   const activateWorld = async (w: NexusWorld) => {
     setActiveWorldId(w.world_id);
+    setActiveEffectId(w.effect_id);
     setGlobalHex(w.accent_hex);
     document.documentElement.style.setProperty("--primary", w.accent_hex);
     await fetch("/api/lighting/effect", {
@@ -195,6 +197,10 @@ export default function App() {
   };
 
   const applyEffect = async (e: EffectDef) => {
+    setActiveEffectId(e.effect_id);
+    if (e.palette && e.palette.length > 0) {
+      setGlobalHex(e.palette[0]);
+    }
     await fetch("/api/lighting/effect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -411,7 +417,12 @@ export default function App() {
                     </span>
                     <span className="muted">Clique em um componente para configurar</span>
                   </div>
-                  <PixelRoomInteractive colorHex={globalHex} onSelectPage={(p) => setPage(p)} />
+                  <PixelRoomInteractive
+                    colorHex={globalHex}
+                    ambientHex={activeWorld?.accent_hex}
+                    effectId={activeEffectId}
+                    onSelectPage={(p) => setPage(p)}
+                  />
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

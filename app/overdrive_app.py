@@ -1,11 +1,13 @@
 """NEXUS STUDIO 4.0 — PROJECT OVERDRIVE Desktop Host (QWebEngineView + Local Python API)."""
+import gc
 import os
 import sys
 from pathlib import Path
 
 os.environ.setdefault(
     "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--disable-extensions --js-flags=--max-old-space-size=128 --disable-background-networking",
+    "--disable-extensions --disable-background-networking --disable-gpu-shader-disk-cache "
+    "--renderer-process-limit=1 --disk-cache-size=1 --media-cache-size=1 --js-flags=--max-old-space-size=96",
 )
 
 from PySide6.QtCore import QUrl
@@ -13,9 +15,10 @@ from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
+BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", ROOT))
+if str(BUNDLE_ROOT) not in sys.path:
+    sys.path.insert(0, str(BUNDLE_ROOT))
 
 from app.api_server import NexusBackendRuntime, start_api_server
 from ui.theme import create_nexus_icon
@@ -58,8 +61,10 @@ def main() -> int:
     profile = QWebEngineProfile.defaultProfile()
     profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
     profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies)
+    profile.clearHttpCache()
     runtime = NexusBackendRuntime(ROOT)
-    srv, port = start_api_server(runtime, ROOT / "frontend" / "dist")
+    gc.collect()
+    srv, port = start_api_server(runtime, BUNDLE_ROOT / "frontend" / "dist")
     win = OverdriveWindow(f"http://127.0.0.1:{port}/", runtime, srv)
     win.show()
     return app.exec()

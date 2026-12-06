@@ -5,10 +5,12 @@ import sys
 import time
 from pathlib import Path
 
+import gc
 import psutil
 os.environ.setdefault(
     "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--disable-extensions --js-flags=--max-old-space-size=128 --disable-background-networking",
+    "--disable-extensions --disable-background-networking --disable-gpu-shader-disk-cache "
+    "--renderer-process-limit=1 --disk-cache-size=1 --media-cache-size=1 --js-flags=--max-old-space-size=96",
 )
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtWebEngineCore import QWebEngineProfile
