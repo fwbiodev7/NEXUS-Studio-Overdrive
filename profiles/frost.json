@@ -1,0 +1,10 @@
+{
+  "preset_id": "frost",
+  "name": "Frost",
+  "primary_hex": "#7CE8FF",
+  "secondary_hex": "#FFFFFF",
+  "mode": "transition",
+  "brightness": 90,
+  "speed": 30,
+  "description": "Azul gelo e branco puro com transições cristalinas suaves."
+}

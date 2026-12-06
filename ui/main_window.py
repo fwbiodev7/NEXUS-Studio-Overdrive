@@ -1,14 +1,14 @@
-"""NEXUS RGB — Universal Control Hub (PySide6 Desktop UI)."""
+"""NEXUS RGB 2.0 — Main Application Window."""
 import json
 from pathlib import Path
-from typing import Dict
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from typing import Dict, Optional
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QCheckBox,
-    QColorDialog,
     QComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QScrollArea,
-    QSlider,
+    QSpinBox,
     QStackedWidget,
     QTextEdit,
     QVBoxLayout,
@@ -25,490 +25,753 @@ from PySide6.QtWidgets import (
 )
 from core.capability_manager.models import ApplyStatus, CapabilityState, RgbColor
 from core.device_manager.manager import DeviceManager
-from core.lighting_engine.engine import LightingEngine
-from core.profiles.presets import ProfileManager
+from core.i18n.pt_br import PT_BR, translate_cap, translate_status
+from core.integrations.managers import OpenRgbManager, SignalRgbConflictManager
+from core.lighting_engine.engine import EFFECT_NAMES, LightingEngine
+from core.profiles.presets import LightingPreset, ProfileManager
 from devices.elg_kaus.protocol import KAUS_LIGHTING_MODES
+from ui.color_picker import ProColorEditor
 from ui.setup_canvas import SetupCanvas
-
-DARK_QSS = """
-QMainWindow, QWidget {
-    background-color: #090C0B;
-    color: #EDF5EF;
-    font-family: "Segoe UI", "Inter", sans-serif;
-    font-size: 13px;
-}
-QFrame#Sidebar {
-    background-color: #0D1210;
-    border-right: 1px solid #29362F;
-}
-QFrame#Header {
-    background-color: #111715;
-    border-bottom: 1px solid #29362F;
-}
-QFrame#Card {
-    background-color: #111715;
-    border: 1px solid #29362F;
-    border-radius: 10px;
-}
-QFrame#CardElevated {
-    background-color: #19211D;
-    border: 1px solid #29362F;
-    border-radius: 10px;
-}
-QListWidget#NavList {
-    background-color: transparent;
-    border: none;
-    outline: none;
-}
-QListWidget#NavList::item {
-    padding: 11px 14px;
-    border-radius: 8px;
-    margin: 2px 8px;
-    color: #8B9E91;
-}
-QListWidget#NavList::item:selected {
-    background-color: #19211D;
-    color: #35E884;
-    border-left: 3px solid #35E884;
-    font-weight: 600;
-}
-QListWidget#NavList::item:hover:!selected {
-    background-color: #131B17;
-    color: #EDF5EF;
-}
-QPushButton {
-    background-color: #19211D;
-    color: #EDF5EF;
-    border: 1px solid #29362F;
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-weight: 500;
-}
-QPushButton:hover {
-    border-color: #35E884;
-    color: #64FFA3;
-}
-QPushButton#PrimaryBtn {
-    background-color: #35E884;
-    color: #090C0B;
-    border: none;
-    font-weight: 700;
-}
-QPushButton#PrimaryBtn:hover {
-    background-color: #64FFA3;
-}
-QLineEdit, QComboBox, QTextEdit {
-    background-color: #19211D;
-    border: 1px solid #29362F;
-    border-radius: 6px;
-    padding: 6px 10px;
-    color: #EDF5EF;
-}
-QSlider::groove:horizontal {
-    height: 6px;
-    background: #19211D;
-    border-radius: 3px;
-}
-QSlider::handle:horizontal {
-    background: #35E884;
-    width: 16px;
-    height: 16px;
-    margin: -5px 0;
-    border-radius: 8px;
-}
-"""
+from ui.theme import NEXUS_V2_QSS, NexusLogo, ToastBanner
 
 
 class NexusMainWindow(QMainWindow):
-    def __init__(self, dm: DeviceManager, engine: LightingEngine, profiles: ProfileManager, root_dir: Path):
+    def __init__(
+        self,
+        dm: DeviceManager,
+        engine: LightingEngine,
+        profiles: ProfileManager,
+        root_dir: Path,
+        openrgb_mgr: Optional[OpenRgbManager] = None,
+        signal_mgr: Optional[SignalRgbConflictManager] = None,
+    ):
         super().__init__()
         self.dm = dm
         self.engine = engine
         self.profiles = profiles
         self.root_dir = root_dir
+        self.openrgb_mgr = openrgb_mgr or OpenRgbManager()
+        self.signal_mgr = signal_mgr or SignalRgbConflictManager(root_dir / "research" / "signalrgb_state.txt")
+
         self._preview_color = RgbColor(0, 255, 102)
         self._brightness = 100
-        self._selected_device_id = None
-        self._color_history = ["#00FF66", "#7CFFB2", "#B80024", "#00CFFF", "#FFFFFF"]
+        self._speed = 50
+        self._selected_id: Optional[str] = None
+        self._active_preset_name = "Deus das Histórias"
+        self._sidebar_collapsed = False
+        self._realtime_apply = False
+        self._spatial_nodes = self.profiles.load_spatial_layout()
+        self.engine.set_spatial_nodes(self._spatial_nodes)
 
-        self.setWindowTitle("NEXUS RGB — Universal Control Hub")
-        self.resize(1160, 740)
-        self.setStyleSheet(DARK_QSS)
+        self.setWindowTitle(PT_BR["app_title"])
+        self.resize(1240, 780)
+        self.setMinimumSize(980, 640)
+        self.setStyleSheet(NEXUS_V2_QSS)
 
         central = QWidget()
         self.setCentralWidget(central)
-        root_layout = QHBoxLayout(central)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
         # Sidebar
-        sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(220)
-        sb_layout = QVBoxLayout(sidebar)
-        sb_layout.setContentsMargins(0, 18, 0, 14)
+        self.sidebar = QFrame()
+        self.sidebar.setObjectName("Sidebar")
+        self.sidebar.setFixedWidth(226)
+        sb = QVBoxLayout(self.sidebar)
+        sb.setContentsMargins(0, 14, 0, 14)
 
-        brand = QLabel("  NEXUS RGB")
-        brand.setFont(QFont("Segoe UI", 15, QFont.Weight.Bold))
-        brand.setStyleSheet("color: #35E884; padding-left: 12px;")
-        sub = QLabel("  Universal Control Hub")
-        sub.setStyleSheet("color: #8B9E91; font-size: 11px; padding-left: 12px; margin-bottom: 12px;")
-        sb_layout.addWidget(brand)
-        sb_layout.addWidget(sub)
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(16, 0, 12, 8)
+        self.logo = NexusLogo(28)
+        self.brand_lbl = QLabel("NEXUS RGB 2.0")
+        self.brand_lbl.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
+        self.brand_lbl.setStyleSheet("color: #00E878;")
+        self.collapse_btn = QPushButton("«")
+        self.collapse_btn.setFixedSize(28, 28)
+        self.collapse_btn.setToolTip("Recolher barra lateral")
+        self.collapse_btn.clicked.connect(self._toggle_sidebar)
+        brand_row.addWidget(self.logo)
+        brand_row.addWidget(self.brand_lbl)
+        brand_row.addStretch()
+        brand_row.addWidget(self.collapse_btn)
+        sb.addLayout(brand_row)
 
         self.nav = QListWidget()
         self.nav.setObjectName("NavList")
-        for item_text in ("Visão Geral", "Dispositivos", "Iluminação Global", "Periféricos (KAUS)", "Diagnóstico"):
-            self.nav.addItem(QListWidgetItem(item_text))
+        self._nav_items = [
+            ("◈", PT_BR["nav_home"]),
+            ("⊞", PT_BR["nav_setup"]),
+            ("◉", PT_BR["nav_lighting"]),
+            ("◫", PT_BR["nav_devices"]),
+            ("✦", PT_BR["nav_effects"]),
+            ("▤", PT_BR["nav_profiles"]),
+            ("⇄", PT_BR["nav_integrations"]),
+            ("◷", PT_BR["nav_diagnostics"]),
+            ("⚙", PT_BR["nav_settings"]),
+        ]
+        for icon, label in self._nav_items:
+            self.nav.addItem(QListWidgetItem(f"{icon}  {label}"))
         self.nav.setCurrentRow(0)
         self.nav.currentRowChanged.connect(self._on_nav)
-        sb_layout.addWidget(self.nav)
+        sb.addWidget(self.nav)
 
-        refresh_btn = QPushButton("Atualizar Hardware")
-        refresh_btn.clicked.connect(self.refresh_devices)
-        sb_layout.addWidget(refresh_btn, alignment=Qt.AlignmentFlag.AlignCenter)
-        root_layout.addWidget(sidebar)
+        self.refresh_btn = QPushButton("Atualizar Hardware")
+        self.refresh_btn.clicked.connect(self.refresh_devices)
+        sb.addWidget(self.refresh_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+        root.addWidget(self.sidebar)
 
-        # Main area
+        # Right pane
         right = QWidget()
-        right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
+        r_lay = QVBoxLayout(right)
+        r_lay.setContentsMargins(0, 0, 0, 0)
+        r_lay.setSpacing(0)
 
         header = QFrame()
         header.setObjectName("Header")
         header.setFixedHeight(58)
-        hdr_layout = QHBoxLayout(header)
-        hdr_layout.setContentsMargins(20, 0, 20, 0)
-        self.hdr_status = QLabel("Inicializando...")
+        h_lay = QHBoxLayout(header)
+        h_lay.setContentsMargins(20, 0, 20, 0)
+        self.hdr_status = QLabel("Carregando...")
         self.hdr_status.setStyleSheet("font-weight: 600;")
-        self.hdr_preview = QLabel("Prévia: #00FF66")
-        self.hdr_preview.setStyleSheet("color: #35E884; font-weight: 600;")
-        hdr_layout.addWidget(self.hdr_status)
-        hdr_layout.addStretch()
-        hdr_layout.addWidget(self.hdr_preview)
-        right_layout.addWidget(header)
+        self.hdr_profile = QLabel(f"Perfil: {self._active_preset_name}")
+        self.hdr_profile.setStyleSheet("color: #95A59B;")
+        quick_green = QPushButton("Aplicar #00FF66")
+        quick_green.setObjectName("PrimaryBtn")
+        quick_green.clicked.connect(self._quick_emerald)
+        quick_off = QPushButton("Desligar Tudo")
+        quick_off.clicked.connect(self._turn_off_all)
+        h_lay.addWidget(self.hdr_status)
+        h_lay.addSpacing(16)
+        h_lay.addWidget(self.hdr_profile)
+        h_lay.addStretch()
+        h_lay.addWidget(quick_green)
+        h_lay.addWidget(quick_off)
+        r_lay.addWidget(header)
+
+        self.toast = ToastBanner()
+        r_lay.addWidget(self.toast)
 
         self.pages = QStackedWidget()
-        right_layout.addWidget(self.pages)
-        root_layout.addWidget(right)
+        r_lay.addWidget(self.pages, 1)
+        root.addWidget(right, 1)
 
-        self._build_overview_page()
-        self._build_devices_page()
+        self._build_home_page()
+        self._build_setup_page()
         self._build_lighting_page()
-        self._build_kaus_page()
+        self._build_devices_page()
+        self._build_effects_page()
+        self._build_profiles_page()
+        self._build_integrations_page()
         self._build_diag_page()
+        self._build_settings_page()
 
         self.refresh_devices()
+
+    def _card(self, title: str) -> tuple[QFrame, QVBoxLayout]:
+        c = QFrame()
+        c.setObjectName("Card")
+        l = QVBoxLayout(c)
+        l.setContentsMargins(16, 14, 16, 14)
+        l.setSpacing(10)
+        lbl = QLabel(title)
+        lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
+        l.addWidget(lbl)
+        return c, l
+
+    def _toggle_sidebar(self) -> None:
+        self._sidebar_collapsed = not self._sidebar_collapsed
+        if self._sidebar_collapsed:
+            self.sidebar.setFixedWidth(68)
+            self.brand_lbl.hide()
+            self.refresh_btn.setText("↻")
+            self.collapse_btn.setText("»")
+            for i, (icon, _) in enumerate(self._nav_items):
+                self.nav.item(i).setText(icon)
+        else:
+            self.sidebar.setFixedWidth(226)
+            self.brand_lbl.show()
+            self.refresh_btn.setText("↻  Atualizar Hardware")
+            self.collapse_btn.setText("«")
+            for i, (icon, label) in enumerate(self._nav_items):
+                self.nav.item(i).setText(f"{icon}  {label}")
 
     def _on_nav(self, idx: int) -> None:
         self.pages.setCurrentIndex(idx)
 
-    def _make_card(self, title: str) -> tuple[QFrame, QVBoxLayout]:
-        card = QFrame()
-        card.setObjectName("Card")
-        lay = QVBoxLayout(card)
-        lay.setContentsMargins(16, 14, 16, 14)
-        lbl = QLabel(title)
-        lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
-        lay.addWidget(lbl)
-        return card, lay
-
-    def _build_overview_page(self) -> None:
+    # ---------------- Page 0: Início (Dashboard) ----------------
+    def _build_home_page(self) -> None:
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(24, 20, 24, 20)
+        lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(14)
 
-        self.ov_summary_card, sum_lay = self._make_card("Resumo do Setup")
-        self.ov_summary_lbl = QLabel()
-        self.ov_summary_lbl.setWordWrap(True)
-        sum_lay.addWidget(self.ov_summary_lbl)
-        lay.addWidget(self.ov_summary_card)
+        # KPI Row
+        kpi_row = QHBoxLayout()
+        kpi_row.setSpacing(12)
+        self.kpi_detected = self._kpi_tile("Dispositivos Detectados", "0")
+        self.kpi_controllable = self._kpi_tile("Controláveis Agora", "0")
+        self.kpi_profile = self._kpi_tile("Perfil Ativo", self._active_preset_name)
+        self.kpi_color = self._kpi_tile("Cor Global (Prévia)", "#00FF66")
+        for tile in (self.kpi_detected, self.kpi_controllable, self.kpi_profile, self.kpi_color):
+            kpi_row.addWidget(tile)
+        lay.addLayout(kpi_row)
 
-        map_card, map_lay = self._make_card("Visualização Interativa do Setup (Clique para selecionar)")
-        self.setup_canvas = SetupCanvas()
-        self.setup_canvas.deviceSelected.connect(self._on_canvas_device_selected)
-        map_lay.addWidget(self.setup_canvas)
-        lay.addWidget(map_card)
+        # Visual Setup Preview
+        vis_card, v_lay = self._card("Visualização do Setup em Tempo Real")
+        self.home_canvas = SetupCanvas()
+        self.home_canvas.deviceSelected.connect(self._select_device_and_open_setup)
+        v_lay.addWidget(self.home_canvas, 1)
+        lay.addWidget(vis_card, 1)
 
-        self.ov_backends_card, bk_lay = self._make_card("Status dos Backends")
-        self.ov_backends_lbl = QLabel()
-        self.ov_backends_lbl.setWordWrap(True)
-        bk_lay.addWidget(self.ov_backends_lbl)
-        lay.addWidget(self.ov_backends_card)
+        # Quick Actions & Alerts
+        bot_row = QHBoxLayout()
+        act_card, a_lay = self._card("Ações Rápidas")
+        a_btns = QHBoxLayout()
+        for pid in ("deus_das_historias", "gothic_eclipse", "cyberpunk", "stealth"):
+            pr = next((p for p in self.profiles.list_presets() if p.preset_id == pid), None)
+            if pr:
+                b = QPushButton(pr.name)
+                b.clicked.connect(lambda _=False, preset=pr: self._apply_preset(preset))
+                a_btns.addWidget(b)
+        a_lay.addLayout(a_btns)
+        bot_row.addWidget(act_card, 2)
 
-        self.ov_warn_card, w_lay = self._make_card("Alertas de Compatibilidade e Concorrência")
-        self.ov_warn_lbl = QLabel()
-        self.ov_warn_lbl.setWordWrap(True)
-        self.ov_warn_lbl.setStyleSheet("color: #E45D65;")
-        w_lay.addWidget(self.ov_warn_lbl)
-        lay.addWidget(self.ov_warn_card)
+        alert_card, al_lay = self._card("Alertas do Sistema")
+        self.home_alerts_lbl = QLabel("Nenhum conflito detectado.")
+        self.home_alerts_lbl.setWordWrap(True)
+        self.home_alerts_lbl.setStyleSheet("color: #95A59B;")
+        al_lay.addWidget(self.home_alerts_lbl)
+        bot_row.addWidget(alert_card, 1)
+        lay.addLayout(bot_row)
 
-        lay.addStretch()
         self.pages.addWidget(page)
 
+    def _kpi_tile(self, title: str, val: str) -> QFrame:
+        f = QFrame()
+        f.setObjectName("CardElevated")
+        l = QVBoxLayout(f)
+        l.setContentsMargins(14, 12, 14, 12)
+        t = QLabel(title)
+        t.setStyleSheet("color: #95A59B; font-size: 11px;")
+        v = QLabel(val)
+        v.setObjectName("KpiValue")
+        v.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
+        l.addWidget(t)
+        l.addWidget(v)
+        return f
+
+    def _set_kpi(self, tile: QFrame, val: str) -> None:
+        lbl = tile.findChild(QLabel, "KpiValue")
+        if lbl:
+            lbl.setText(val)
+
+    # ---------------- Page 1: Meu Setup (Spatial + Contextual) ----------------
+    def _build_setup_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(12)
+
+        top_bar = QHBoxLayout()
+        self.org_chk = QCheckBox("Modo Organizar Setup (arrastar componentes)")
+        self.org_chk.toggled.connect(self._toggle_organize_mode)
+        top_bar.addWidget(self.org_chk)
+        top_bar.addStretch()
+        lay.addLayout(top_bar)
+
+        body = QHBoxLayout()
+        body.setSpacing(14)
+        self.setup_canvas = SetupCanvas()
+        self.setup_canvas.deviceSelected.connect(self._on_setup_selected)
+        self.setup_canvas.layoutChanged.connect(self._on_layout_saved)
+        body.addWidget(self.setup_canvas, 2)
+
+        ctx_card, ctx_lay = self._card("Painel Contextual do Dispositivo")
+        self.ctx_title = QLabel("Selecione um componente no mapa.")
+        self.ctx_title.setWordWrap(True)
+        self.ctx_title.setStyleSheet("color: #00E878; font-weight: 600;")
+        self.ctx_meta = QLabel("")
+        self.ctx_meta.setWordWrap(True)
+        self.ctx_meta.setStyleSheet("color: #95A59B;")
+        self.ctx_zone_combo = QComboBox()
+        self.ctx_excl_chk = QCheckBox("Excluir da sincronização global")
+        self.ctx_excl_chk.toggled.connect(self._on_ctx_exclude)
+        ctx_apply_btn = QPushButton("Aplicar Cor Atual ao Componente / Zona")
+        ctx_apply_btn.setObjectName("PrimaryBtn")
+        ctx_apply_btn.clicked.connect(self._apply_ctx_device)
+
+        ctx_lay.addWidget(self.ctx_title)
+        ctx_lay.addWidget(self.ctx_meta)
+        ctx_lay.addWidget(QLabel("Alvo (Global ou Zona):"))
+        ctx_lay.addWidget(self.ctx_zone_combo)
+        ctx_lay.addWidget(self.ctx_excl_chk)
+        ctx_lay.addWidget(ctx_apply_btn)
+        ctx_lay.addStretch()
+        body.addWidget(ctx_card, 1)
+
+        lay.addLayout(body, 1)
+        self.pages.addWidget(page)
+
+    # ---------------- Page 2: Iluminação ----------------
+    def _build_lighting_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(14)
+
+        ed_card, ed_lay = self._card("Editor Profissional de Iluminação")
+        self.color_editor = ProColorEditor()
+        self.color_editor.colorSelected.connect(self._on_editor_color)
+        ed_lay.addWidget(self.color_editor)
+
+        mode_row = QHBoxLayout()
+        self.rt_chk = QCheckBox("Aplicar em tempo real ao arrastar (com debounce)")
+        self.rt_chk.toggled.connect(lambda v: setattr(self, "_realtime_apply", v))
+        apply_btn = QPushButton("Aplicar Globalmente")
+        apply_btn.setObjectName("PrimaryBtn")
+        apply_btn.clicked.connect(self._apply_global_color)
+        off_btn = QPushButton("Desligar Iluminação")
+        off_btn.clicked.connect(self._turn_off_all)
+        mode_row.addWidget(self.rt_chk)
+        mode_row.addStretch()
+        mode_row.addWidget(apply_btn)
+        mode_row.addWidget(off_btn)
+        ed_lay.addLayout(mode_row)
+        lay.addWidget(ed_card)
+
+        st_card, st_lay = self._card("Confirmação Real por Dispositivo")
+        self.lighting_status_box = QTextEdit()
+        self.lighting_status_box.setReadOnly(True)
+        st_lay.addWidget(self.lighting_status_box)
+        lay.addWidget(st_card, 1)
+        self.pages.addWidget(page)
+
+    # ---------------- Page 3: Dispositivos (Incl. ELG KAUS dedicado) ----------------
     def _build_devices_page(self) -> None:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         container = QWidget()
-        self.dev_layout = QVBoxLayout(container)
-        self.dev_layout.setContentsMargins(24, 20, 24, 20)
-        self.dev_layout.setSpacing(12)
-        scroll.setWidget(container)
-        self.pages.addWidget(scroll)
+        self.dev_page_layout = QVBoxLayout(container)
+        self.dev_page_layout.setContentsMargins(22, 18, 22, 18)
+        self.dev_page_layout.setSpacing(12)
 
-    def _build_lighting_page(self) -> None:
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(24, 20, 24, 20)
-        lay.setSpacing(14)
-
-        ctrl_card, c_lay = self._make_card("Editor de Cor Global (Prévia vs Hardware Real)")
-        row = QHBoxLayout()
-        self.color_swatch = QFrame()
-        self.color_swatch.setFixedSize(48, 48)
-        self.color_swatch.setStyleSheet("background-color: #00FF66; border-radius: 8px; border: 1px solid #29362F;")
-        row.addWidget(self.color_swatch)
-
-        self.hex_input = QLineEdit("#00FF66")
-        self.hex_input.setFixedWidth(110)
-        self.hex_input.textChanged.connect(self._on_hex_edited)
-        row.addWidget(QLabel("HEX:"))
-        row.addWidget(self.hex_input)
-
-        pick_btn = QPushButton("Seletor de Cor")
-        pick_btn.clicked.connect(self._open_color_picker)
-        row.addWidget(pick_btn)
-
-        self.bright_slider = QSlider(Qt.Orientation.Horizontal)
-        self.bright_slider.setRange(0, 100)
-        self.bright_slider.setValue(100)
-        self.bright_slider.valueChanged.connect(self._on_brightness_changed)
-        self.bright_lbl = QLabel("Brilho: 100%")
-        row.addWidget(self.bright_lbl)
-        row.addWidget(self.bright_slider)
-
-        apply_btn = QPushButton("Aplicar aos Compatíveis")
-        apply_btn.setObjectName("PrimaryBtn")
-        apply_btn.clicked.connect(self._apply_global_color)
-        row.addWidget(apply_btn)
-
-        off_btn = QPushButton("Desligar")
-        off_btn.clicked.connect(self._turn_off_all)
-        row.addWidget(off_btn)
-        c_lay.addLayout(row)
-        lay.addWidget(ctrl_card)
-
-        preset_card, p_lay = self._make_card("Presets Exclusivos")
-        p_row = QHBoxLayout()
-        for preset in self.profiles.list_presets():
-            btn = QPushButton(preset.name)
-            btn.setToolTip(f"{preset.primary_hex} — {preset.description}")
-            btn.clicked.connect(lambda _=False, pr=preset: self._apply_preset(pr))
-            p_row.addWidget(btn)
-        p_lay.addLayout(p_row)
-        lay.addWidget(preset_card)
-
-        fb_card, fb_lay = self._make_card("Resultado Real por Dispositivo")
-        self.lighting_feedback = QTextEdit()
-        self.lighting_feedback.setReadOnly(True)
-        fb_lay.addWidget(self.lighting_feedback)
-        lay.addWidget(fb_card)
-
-        self.pages.addWidget(page)
-
-    def _build_kaus_page(self) -> None:
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(24, 20, 24, 20)
-        lay.setSpacing(14)
-
-        card, c_lay = self._make_card("Módulo Nativo — ELG KAUS Wireless (MGKS)")
-        info = QLabel(
-            "Protocolo verificado por engenharia reversa de MouseHub.exe:\n"
-            "• Interface alvo: MI_02&COL02 (UsagePage 0xFF91, Usage 0x0000, 33 bytes)\n"
-            "• Comando de iluminação observado (0x40F9F0): 0C 21 0B 00 00 <modo>\n"
-            "• Cor estática RGB arbitrária (#00FF66) NÃO é serializada pelo software oficial."
+        # Dedicated ELG KAUS Card
+        kaus_card, k_lay = self._card("ELG KAUS Wireless (MGKS) — Controle Nativo HID (MI_02&COL02)")
+        k_desc = QLabel(
+            "Comunicação HID verificada (0x248A:0x8373 / 0x8208). "
+            "RGB estático personalizado não é serializado pelo firmware/software oficial; "
+            "os modos oficiais, DPI e configurações de sensor estão disponíveis abaixo."
         )
-        info.setWordWrap(True)
-        info.setStyleSheet("color: #8B9E91;")
-        c_lay.addWidget(info)
+        k_desc.setWordWrap(True)
+        k_desc.setStyleSheet("color: #95A59B;")
+        k_lay.addWidget(k_desc)
 
-        row = QHBoxLayout()
+        m_row = QHBoxLayout()
         self.kaus_mode_combo = QComboBox()
         for mid, name in KAUS_LIGHTING_MODES.items():
             self.kaus_mode_combo.addItem(f"{mid}: {name}", mid)
-        row.addWidget(QLabel("Modo oficial:"))
-        row.addWidget(self.kaus_mode_combo)
+        k_mode_btn = QPushButton("Aplicar Modo")
+        k_mode_btn.setObjectName("PrimaryBtn")
+        k_mode_btn.clicked.connect(self._apply_kaus_mode)
+        m_row.addWidget(QLabel("Efeito Oficial:"))
+        m_row.addWidget(self.kaus_mode_combo, 1)
+        m_row.addWidget(k_mode_btn)
+        k_lay.addLayout(m_row)
 
-        send_mode_btn = QPushButton("Aplicar Modo Oficial")
-        send_mode_btn.setObjectName("PrimaryBtn")
-        send_mode_btn.clicked.connect(self._apply_kaus_mode)
-        row.addWidget(send_mode_btn)
-        c_lay.addLayout(row)
+        dpi_row = QHBoxLayout()
+        self.kaus_dpi_spin = QSpinBox()
+        self.kaus_dpi_spin.setRange(200, 12000)
+        self.kaus_dpi_spin.setSingleStep(100)
+        self.kaus_dpi_spin.setValue(1600)
+        self.kaus_lod_combo = QComboBox()
+        self.kaus_lod_combo.addItems(["LOD 1 mm", "LOD 2 mm", "LOD 3 mm"])
+        k_dpi_btn = QPushButton("Aplicar DPI & LOD")
+        k_dpi_btn.clicked.connect(self._apply_kaus_perf)
+        dpi_row.addWidget(QLabel("DPI Ativo:"))
+        dpi_row.addWidget(self.kaus_dpi_spin)
+        dpi_row.addWidget(self.kaus_lod_combo)
+        dpi_row.addWidget(k_dpi_btn)
+        k_lay.addLayout(dpi_row)
 
-        self.kaus_result_lbl = QLabel("Nenhuma operação enviada ainda.")
-        c_lay.addWidget(self.kaus_result_lbl)
+        self.dev_page_layout.addWidget(kaus_card)
+
+        self.dev_list_holder = QVBoxLayout()
+        self.dev_page_layout.addLayout(self.dev_list_holder)
+        self.dev_page_layout.addStretch()
+        scroll.setWidget(container)
+        self.pages.addWidget(scroll)
+
+    # ---------------- Page 4: Efeitos ----------------
+    def _build_effects_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(14)
+
+        card, c_lay = self._card("Motor de Efeitos Sincronizados (Tempo Real)")
+        info = QLabel(
+            "Efeitos animados executam em thread assíncrona (~20 FPS) apenas em dispositivos com suporte a Direct Mode "
+            "(ASUS Aura e Kingston Fury via OpenRGB). Dispositivos somente-efeito mantêm sua configuração atual."
+        )
+        info.setWordWrap(True)
+        info.setStyleSheet("color: #95A59B;")
+        c_lay.addWidget(info)
+
+        grid = QGridLayout()
+        for idx, (eid, ename) in enumerate(EFFECT_NAMES):
+            btn = QPushButton(ename)
+            btn.clicked.connect(lambda _=False, eff=eid, lbl=ename: self._start_effect(eff, lbl))
+            grid.addWidget(btn, idx // 4, idx % 4)
+        c_lay.addLayout(grid)
+
+        stop_btn = QPushButton("Parar Efeito Animado")
+        stop_btn.clicked.connect(self._stop_effect)
+        c_lay.addWidget(stop_btn, alignment=Qt.AlignmentFlag.AlignRight)
         lay.addWidget(card)
         lay.addStretch()
         self.pages.addWidget(page)
 
+    # ---------------- Page 5: Perfis ----------------
+    def _build_profiles_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(14)
+
+        card, c_lay = self._card("Presets Cinematográficos & Perfis Locais")
+        self.profiles_grid = QGridLayout()
+        c_lay.addLayout(self.profiles_grid)
+
+        save_row = QHBoxLayout()
+        self.new_prof_name = QLineEdit()
+        self.new_prof_name.setPlaceholderText("Nome do novo perfil personalizado...")
+        save_btn = QPushButton("Salvar Cor Atual como Perfil")
+        save_btn.setObjectName("PrimaryBtn")
+        save_btn.clicked.connect(self._save_custom_profile)
+        save_row.addWidget(self.new_prof_name, 1)
+        save_row.addWidget(save_btn)
+        c_lay.addLayout(save_row)
+
+        lay.addWidget(card)
+        lay.addStretch()
+        self._reload_profiles_grid()
+        self.pages.addWidget(page)
+
+    # ---------------- Page 6: Integrações ----------------
+    def _build_integrations_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        lay.setSpacing(14)
+
+        o_card, o_lay = self._card("OpenRGB SDK (127.0.0.1:6742)")
+        self.int_openrgb_lbl = QLabel("Verificando...")
+        self.int_openrgb_lbl.setWordWrap(True)
+        o_btns = QHBoxLayout()
+        start_o = QPushButton("Iniciar OpenRGB SDK Server")
+        start_o.setObjectName("PrimaryBtn")
+        start_o.clicked.connect(self._start_openrgb)
+        stop_o = QPushButton("Encerrar Servidor Gerenciado")
+        stop_o.clicked.connect(self._stop_openrgb)
+        o_btns.addWidget(start_o)
+        o_btns.addWidget(stop_o)
+        o_lay.addWidget(self.int_openrgb_lbl)
+        o_lay.addLayout(o_btns)
+        lay.addWidget(o_card)
+
+        s_card, s_lay = self._card("Gerenciamento de Concorrência — SignalRGB")
+        self.int_signal_lbl = QLabel("Verificando...")
+        self.int_signal_lbl.setWordWrap(True)
+        s_btns = QHBoxLayout()
+        stop_s = QPushButton("Parar SignalRGB Temporariamente")
+        stop_s.clicked.connect(self._stop_signalrgb)
+        rest_s = QPushButton("Restaurar SignalRGB")
+        rest_s.clicked.connect(self._restore_signalrgb)
+        s_btns.addWidget(stop_s)
+        s_btns.addWidget(rest_s)
+        s_lay.addWidget(self.int_signal_lbl)
+        s_lay.addLayout(s_btns)
+        lay.addWidget(s_card)
+
+        w_card, w_lay = self._card("Windows Dynamic Lighting (LampArray)")
+        self.int_wdl_lbl = QLabel("Status somente leitura.")
+        self.int_wdl_lbl.setWordWrap(True)
+        w_lay.addWidget(self.int_wdl_lbl)
+        lay.addWidget(w_card)
+        lay.addStretch()
+        self.pages.addWidget(page)
+
+    # ---------------- Page 7: Diagnóstico ----------------
     def _build_diag_page(self) -> None:
         page = QWidget()
         lay = QVBoxLayout(page)
-        lay.setContentsMargins(24, 20, 24, 20)
+        lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(12)
 
-        card, c_lay = self._make_card("Diagnóstico Técnico Integrado (Somente Leitura)")
+        card, c_lay = self._card("Diagnóstico Técnico Completo (Somente Leitura)")
         self.diag_text = QTextEdit()
         self.diag_text.setReadOnly(True)
         c_lay.addWidget(self.diag_text)
-
-        export_btn = QPushButton("Exportar Relatório JSON")
-        export_btn.clicked.connect(self._export_diag)
-        c_lay.addWidget(export_btn, alignment=Qt.AlignmentFlag.AlignRight)
+        exp = QPushButton("Exportar Relatório JSON")
+        exp.clicked.connect(self._export_diag)
+        c_lay.addWidget(exp, alignment=Qt.AlignmentFlag.AlignRight)
         lay.addWidget(card)
         self.pages.addWidget(page)
 
+    # ---------------- Page 8: Configurações ----------------
+    def _build_settings_page(self) -> None:
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(22, 18, 22, 18)
+        card, c_lay = self._card("Preferências do NEXUS RGB 2.0")
+        c_lay.addWidget(QLabel("• Idioma padrão: Português (Brasil) — PT-BR"))
+        c_lay.addWidget(QLabel("• Política de segurança: Nenhuma escrita experimental ou alteração de firmware/BIOS."))
+        c_lay.addWidget(QLabel("• Economia de CPU: Efeitos pausam automaticamente quando a janela é minimizada."))
+        lay.addWidget(card)
+        lay.addStretch()
+        self.pages.addWidget(page)
+
+    # ---------------- Logic & Refresh ----------------
     def refresh_devices(self) -> None:
         devs = self.dm.refresh()
-        controllable = sum(1 for d in devs if d.controllable)
-        self.hdr_status.setText(f"Dispositivos: {len(devs)} detectado(s) | {controllable} controlável(is)")
+        ctrl_cnt = sum(1 for d in devs if d.controllable)
+        self.hdr_status.setText(f"Conectado • {len(devs)} dispositivos ({ctrl_cnt} controláveis)")
+        self._set_kpi(self.kpi_detected, str(len(devs)))
+        self._set_kpi(self.kpi_controllable, str(ctrl_cnt))
+        self._set_kpi(self.kpi_profile, self._active_preset_name)
+        self._set_kpi(self.kpi_color, self._preview_color.to_hex())
 
-        self.ov_summary_lbl.setText(
-            f"Total detectado: {len(devs)} componente(s)\n"
-            f"Controláveis agora: {controllable}\n"
-            f"Inventário sem controle ativo: {len(devs) - controllable}"
+        self.home_alerts_lbl.setText("\n".join(self.dm.warnings) if self.dm.warnings else "Nenhum conflito detectado.")
+
+        # Update Integrations labels
+        exe = self.openrgb_mgr.find_executable()
+        reach = self.openrgb_mgr.is_server_reachable()
+        self.int_openrgb_lbl.setText(
+            f"Executável: {exe or 'Não encontrado'}\n"
+            f"SDK Server (127.0.0.1:6742): {'ATIVO' if reach else 'INATIVO'}"
         )
-        bk_lines = [f"• {b.name}: {b.status}" for b in self.dm.backends]
-        self.ov_backends_lbl.setText("\n".join(bk_lines))
-        self.ov_warn_lbl.setText("\n".join(self.dm.warnings) if self.dm.warnings else "Nenhum conflito detectado.")
+        sig_st = self.signal_mgr.query_service_status()
+        self.int_signal_lbl.setText(
+            f"Serviço SignalRgb.Service: {sig_st}\n"
+            f"Dispositivos potencialmente disputados: {', '.join(self.signal_mgr.affected_devices())}"
+        )
+        wdl = next((b for b in self.dm.backends if b.name == "windows_dynamic_lighting"), None)
+        self.int_wdl_lbl.setText(wdl.status if wdl else "Indisponível")
 
-        # Rebuild devices list
-        while self.dev_layout.count():
-            item = self.dev_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
+        # Update dynamic device cards in Dispositivos page
+        while self.dev_list_holder.count():
+            it = self.dev_list_holder.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
         for d in devs:
-            card, c_lay = self._make_card(f"{d.name}  [{d.category.upper()}]")
-            meta = QLabel(
-                f"Backend: {d.backend} | Conexão: {d.connection} | Controlável: {'Sim' if d.controllable else 'Não'}\n"
-                f"Capacidades: static_color={d.capabilities.static_color.value}, "
-                f"custom_rgb={d.capabilities.custom_rgb.value}, "
-                f"preset_effects={d.capabilities.preset_effects.value}"
-            )
-            meta.setWordWrap(True)
-            meta.setStyleSheet("color: #8B9E91;")
-            c_lay.addWidget(meta)
-            if d.notes:
-                n_lbl = QLabel(d.notes)
-                n_lbl.setWordWrap(True)
-                c_lay.addWidget(n_lbl)
-            excl = QCheckBox("Excluir da sincronização global")
-            excl.setChecked(self.engine.is_excluded(d.device_id))
-            excl.toggled.connect(lambda checked, did=d.device_id: self.engine.set_excluded(did, checked))
-            c_lay.addWidget(excl)
-            self.dev_layout.addWidget(card)
-        self.dev_layout.addStretch()
+            c, cl = self._card(f"{d.name}  ({d.category.upper()})")
+            caps_str = ", ".join(f"{k}={translate_cap(v)}" for k, v in d.capabilities.to_dict().items() if v != "unsupported")
+            lbl = QLabel(f"Backend: {d.backend} | Conexão: {d.connection}\nCapacidades: {caps_str}\n{d.notes}")
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet("color: #95A59B;")
+            cl.addWidget(lbl)
+            self.dev_list_holder.addWidget(c)
 
+        # Update Diagnostics JSON
         diag_payload = {
             "backends": {b.name: b.status for b in self.dm.backends},
             "warnings": self.dm.warnings,
             "devices": [
                 {
-                    "device_id": d.device_id,
-                    "name": d.name,
-                    "backend": d.backend,
-                    "connection": d.connection,
-                    "controllable": d.controllable,
-                    "capabilities": d.capabilities.to_dict(),
-                    "notes": d.notes,
+                    "device_id": d.device_id, "name": d.name, "category": d.category,
+                    "backend": d.backend, "connection": d.connection, "controllable": d.controllable,
+                    "zones": d.zones, "capabilities": d.capabilities.to_dict(), "notes": d.notes,
                 }
                 for d in devs
             ],
         }
         self.diag_text.setPlainText(json.dumps(diag_payload, indent=2, ensure_ascii=False))
-        self._update_canvas()
+        self._refresh_canvases()
 
-    def _update_canvas(self) -> None:
-        if hasattr(self, "setup_canvas"):
-            excluded = {d.device_id for d in self.dm.all_devices if self.engine.is_excluded(d.device_id)}
-            self.setup_canvas.set_state(
-                self.dm.all_devices,
-                self._preview_color.to_hex(),
-                self.engine.last_results,
-                excluded,
-                self._selected_device_id,
-            )
+    def _refresh_canvases(self) -> None:
+        devs = self.dm.all_devices
+        excl = {d.device_id for d in devs if self.engine.is_excluded(d.device_id)}
+        res_map = {k: v.status for k, v in self.engine.last_results.items()}
+        hx = self._preview_color.to_hex()
+        self.home_canvas.set_state(devs, hx, res_map, excl, self._selected_id, spatial_nodes=self._spatial_nodes)
+        self.setup_canvas.set_state(devs, hx, res_map, excl, self._selected_id, spatial_nodes=self._spatial_nodes)
 
-    def _on_canvas_device_selected(self, device_id: str) -> None:
-        self._selected_device_id = device_id
-        self._update_canvas()
-        self.hdr_status.setText(f"Selecionado: {device_id}")
+    def _select_device_and_open_setup(self, device_id: str) -> None:
+        self._on_setup_selected(device_id)
+        self.nav.setCurrentRow(1)
 
-    def _on_hex_edited(self, text: str) -> None:
-        try:
-            c = RgbColor.from_hex(text)
-            self._preview_color = c
-            self.color_swatch.setStyleSheet(
-                f"background-color: {c.to_hex()}; border-radius: 8px; border: 1px solid #29362F;"
-            )
-            self.hdr_preview.setText(f"Prévia: {c.to_hex()} ({self._brightness}%)")
-        except ValueError:
-            pass
+    def _on_setup_selected(self, device_id: str) -> None:
+        self._selected_id = device_id
+        dev = next((d for d in self.dm.all_devices if d.device_id == device_id), None)
+        if dev:
+            self.ctx_title.setText(dev.name)
+            self.ctx_meta.setText(f"Backend: {dev.backend}\nConexão: {dev.connection}\n{dev.notes}")
+            self.ctx_zone_combo.clear()
+            self.ctx_zone_combo.addItem("Dispositivo Completo", -1)
+            for z in dev.zone_details:
+                self.ctx_zone_combo.addItem(f"Zona {z.zone_id}: {z.name} ({z.leds_count} LEDs)", z.zone_id)
+            self.ctx_excl_chk.setChecked(self.engine.is_excluded(device_id))
+        self._refresh_canvases()
 
-    def _on_brightness_changed(self, val: int) -> None:
-        self._brightness = val
-        self.bright_lbl.setText(f"Brilho: {val}%")
-        self.hdr_preview.setText(f"Prévia: {self._preview_color.to_hex()} ({val}%)")
+    def _on_ctx_exclude(self, checked: bool) -> None:
+        if self._selected_id:
+            self.engine.set_excluded(self._selected_id, checked)
+            self._refresh_canvases()
 
-    def _open_color_picker(self) -> None:
-        qc = QColorDialog.getColor(QColor(self._preview_color.to_hex()), self, "Selecionar Cor Global")
-        if qc.isValid():
-            self.hex_input.setText(qc.name().upper())
+    def _toggle_organize_mode(self, enabled: bool) -> None:
+        self.setup_canvas.set_organize_mode(enabled)
+
+    def _on_layout_saved(self, nodes: dict) -> None:
+        self._spatial_nodes = nodes
+        self.engine.set_spatial_nodes(nodes)
+        self.profiles.save_spatial_layout(nodes)
+        self.toast.show_message("Layout espacial salvo localmente.", "info", 2500)
+
+    def _apply_ctx_device(self) -> None:
+        if not self._selected_id:
+            return
+        zid = self.ctx_zone_combo.currentData()
+        if zid is not None and zid >= 0:
+            res = self.engine.apply_zone_color(self._selected_id, zid, self._preview_color, self._brightness)
+        else:
+            res = self.engine.apply_device_color(self._selected_id, self._preview_color, self._brightness)
+        lvl = "info" if res.status == ApplyStatus.SENT else "warn"
+        self.toast.show_message(f"[{translate_status(res.status.value)}] {res.message}", lvl)
+        self._refresh_canvases()
+
+    def _on_editor_color(self, c: RgbColor, bright: int, spd: int) -> None:
+        self._preview_color = c
+        self._brightness = bright
+        self._speed = spd
+        self._set_kpi(self.kpi_color, c.to_hex())
+        self._refresh_canvases()
+        if self._realtime_apply:
+            self._apply_global_color()
+
+    def _quick_emerald(self) -> None:
+        self._preview_color = RgbColor(0, 255, 102)
+        self.color_editor.set_color(self._preview_color)
+        self._apply_global_color()
 
     def _apply_global_color(self) -> None:
         results = self.engine.apply_global_color(self._preview_color, self._brightness)
-        self.lighting_feedback.setPlainText(
-            "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
-        )
-        self._update_canvas()
+        lines = [f"[{translate_status(r.status.value)}] {r.device_id}: {r.message}" for r in results]
+        self.lighting_status_box.setPlainText("\n".join(lines))
+        sent = sum(1 for r in results if r.status == ApplyStatus.SENT)
+        self.toast.show_message(f"Cor {self._preview_color.to_hex()} enviada para {sent} dispositivo(s) compatível(is).", "info")
+        self._refresh_canvases()
 
-    def _apply_preset(self, preset) -> None:
-        self.hex_input.setText(preset.primary_hex)
-        self.bright_slider.setValue(preset.brightness)
+    def _apply_preset(self, preset: LightingPreset) -> None:
+        self._active_preset_name = preset.name
+        self._preview_color = preset.primary_color
+        self._brightness = preset.brightness
+        self._speed = preset.speed
+        self.hdr_profile.setText(f"Perfil: {preset.name}")
+        self._set_kpi(self.kpi_profile, preset.name)
+        self.color_editor.set_color(preset.primary_color)
         results = self.engine.apply_preset(preset)
-        self.lighting_feedback.setPlainText(
-            f"Preset '{preset.name}':\n" +
-            "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
+        self.lighting_status_box.setPlainText(
+            "\n".join(f"[{translate_status(r.status.value)}] {r.device_id}: {r.message}" for r in results)
         )
-        self._update_canvas()
+        self.toast.show_message(f"Preset '{preset.name}' aplicado aos dispositivos compatíveis.", "info")
+        self._refresh_canvases()
+
+    def _start_effect(self, eid: str, label: str) -> None:
+        results = self.engine.start_effect(
+            eid, self._preview_color, RgbColor(124, 255, 178), self._brightness, self._speed
+        )
+        self.toast.show_message(f"Efeito '{label}' ativo nos dispositivos Direct Mode.", "info")
+        self.lighting_status_box.setPlainText(
+            "\n".join(f"[{translate_status(r.status.value)}] {r.device_id}: {r.message}" for r in results)
+        )
+        self._refresh_canvases()
+
+    def _stop_effect(self) -> None:
+        self.engine.stop_effect()
+        self.toast.show_message("Efeito animado interrompido.", "info")
 
     def _turn_off_all(self) -> None:
         results = self.engine.turn_off_all()
-        self.lighting_feedback.setPlainText(
-            "\n".join(f"[{r.status.value.upper()}] {r.device_id}: {r.message}" for r in results)
+        self.lighting_status_box.setPlainText(
+            "\n".join(f"[{translate_status(r.status.value)}] {r.device_id}: {r.message}" for r in results)
         )
-        self._update_canvas()
+        self.toast.show_message("Comando de desligamento enviado aos dispositivos compatíveis.", "info")
+        self._refresh_canvases()
 
     def _apply_kaus_mode(self) -> None:
-        mode_id = self.kaus_mode_combo.currentData()
-        kaus_ctrls = [c for c in self.dm.controllers.values() if c.info.device_id.startswith("elg_kaus")]
-        if not kaus_ctrls:
-            self.kaus_result_lbl.setText("[ERROR] ELG KAUS não conectado.")
+        mid = self.kaus_mode_combo.currentData()
+        ctrls = [c for c in self.dm.controllers.values() if c.info.device_id.startswith("elg_kaus")]
+        if not ctrls:
+            self.toast.show_message("ELG KAUS não conectado.", "error")
             return
-        res = kaus_ctrls[0].apply_mode(mode_id)
-        self.kaus_result_lbl.setText(f"[{res.status.value.upper()}] {res.message} ({res.raw_hex})")
+        res = ctrls[0].apply_mode(mid)
+        self.toast.show_message(f"KAUS: {res.message} ({res.raw_hex})", "info" if res.status == ApplyStatus.SENT else "error")
+
+    def _apply_kaus_perf(self) -> None:
+        ctrls = [c for c in self.dm.controllers.values() if c.info.device_id.startswith("elg_kaus")]
+        if not ctrls:
+            self.toast.show_message("ELG KAUS não conectado.", "error")
+            return
+        dpi = self.kaus_dpi_spin.value()
+        lod = self.kaus_lod_combo.currentIndex() + 1
+        r1 = ctrls[0].apply_dpi([800, dpi, 2400, 3200], 1)
+        r2 = ctrls[0].apply_system_settings(lod=lod)
+        self.toast.show_message(f"KAUS: {r1.message} | {r2.message}", "info")
+
+    def _reload_profiles_grid(self) -> None:
+        while self.profiles_grid.count():
+            it = self.profiles_grid.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        for idx, p in enumerate(self.profiles.list_presets()):
+            btn = QPushButton(f"{p.name}\n{p.primary_hex} • {p.mode}")
+            btn.setToolTip(p.description)
+            btn.setStyleSheet(f"border-left: 4px solid {p.primary_hex}; text-align: left; padding: 10px 14px;")
+            btn.clicked.connect(lambda _=False, pr=p: self._apply_preset(pr))
+            self.profiles_grid.addWidget(btn, idx // 3, idx % 3)
+
+    def _save_custom_profile(self) -> None:
+        name = self.new_prof_name.text().strip() or "Meu Perfil"
+        self.profiles.save_custom(name, self._preview_color.to_hex(), brightness=self._brightness, speed=self._speed)
+        self.new_prof_name.clear()
+        self._reload_profiles_grid()
+        self.toast.show_message(f"Perfil '{name}' salvo localmente.", "info")
+
+    def _start_openrgb(self) -> None:
+        res = self.openrgb_mgr.start_server()
+        self.toast.show_message(str(res["message"]), "info" if res["ok"] else "error")
+        if res["ok"]:
+            QTimer.singleShot(2500, self.refresh_devices)
+
+    def _stop_openrgb(self) -> None:
+        res = self.openrgb_mgr.stop_managed_server()
+        self.toast.show_message(str(res["message"]), "info" if res["ok"] else "warn")
+        self.refresh_devices()
+
+    def _stop_signalrgb(self) -> None:
+        res = self.signal_mgr.stop_service_temporarily()
+        self.toast.show_message(str(res["message"]), "info" if res["ok"] else "warn")
+        self.refresh_devices()
+
+    def _restore_signalrgb(self) -> None:
+        res = self.signal_mgr.restore_service()
+        self.toast.show_message(str(res["message"]), "info" if res["ok"] else "warn")
+        self.refresh_devices()
 
     def _export_diag(self) -> None:
-        out_path = self.root_dir / "logs" / "nexus_diagnostic_report.json"
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(self.diag_text.toPlainText(), encoding="utf-8")
-        self.hdr_status.setText(f"Relatório exportado: {out_path.name}")
+        out = self.root_dir / "logs" / "nexus_v2_diagnostic.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(self.diag_text.toPlainText(), encoding="utf-8")
+        self.toast.show_message(f"Diagnóstico exportado em {out}", "info")
+
+    def changeEvent(self, event) -> None:
+        if event.type() == event.Type.WindowStateChange:
+            self.engine.set_paused(bool(self.windowState() & Qt.WindowState.WindowMinimized))
+        super().changeEvent(event)
 
     def closeEvent(self, event) -> None:
+        self.engine.stop_effect()
         self.dm.shutdown()
         super().closeEvent(event)

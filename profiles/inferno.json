@@ -1,0 +1,10 @@
+{
+  "preset_id": "inferno",
+  "name": "Inferno",
+  "primary_hex": "#FF2A00",
+  "secondary_hex": "#FFAE00",
+  "mode": "flame",
+  "brightness": 100,
+  "speed": 60,
+  "description": "Vermelho, laranja e amarelo simulando chama orgânica."
+}

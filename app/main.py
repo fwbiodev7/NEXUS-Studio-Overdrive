@@ -1,4 +1,4 @@
-"""NEXUS RGB — Universal Control Hub entry point."""
+"""NEXUS RGB 2.0 — Universal Control Hub entry point."""
 import sys
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
@@ -11,6 +11,7 @@ from backends.native_hid.backend import NativeHidBackend
 from backends.openrgb.backend import OpenRgbBackend
 from backends.windows_dynamic_lighting.backend import WindowsDynamicLightingBackend
 from core.device_manager.manager import DeviceManager
+from core.integrations.managers import OpenRgbManager, SignalRgbConflictManager
 from core.lighting_engine.engine import LightingEngine
 from core.profiles.presets import ProfileManager
 from ui.main_window import NexusMainWindow
@@ -25,7 +26,14 @@ def main() -> int:
     ])
     engine = LightingEngine(dm)
     profiles = ProfileManager(ROOT / "profiles")
-    win = NexusMainWindow(dm, engine, profiles, ROOT)
+    win = NexusMainWindow(
+        dm,
+        engine,
+        profiles,
+        ROOT,
+        openrgb_mgr=OpenRgbManager(),
+        signal_mgr=SignalRgbConflictManager(ROOT / "research" / "signalrgb_state.txt"),
+    )
     win.show()
     return app.exec()
 

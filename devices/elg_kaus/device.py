@@ -19,7 +19,9 @@ from devices.elg_kaus.protocol import (
     KAUS_USAGE,
     KAUS_USAGE_PAGE,
     KAUS_VID,
+    build_dpi_packet,
     build_lighting_mode_packet,
+    build_system_packet,
 )
 
 
@@ -107,24 +109,43 @@ class ElgKausController(DeviceController):
         pkt = build_lighting_mode_packet(mode_id)
         if not self._transport.is_open and not self._transport.open():
             return ApplyResult(
-                status=ApplyStatus.ERROR,
+                status=ApplyStatus.FAILED,
                 device_id=self._info.device_id,
-                message="Failed to open ELG KAUS HID config interface (MI_02&COL02).",
+                message="Falha ao abrir interface HID de configuração do ELG KAUS (MI_02&COL02).",
             )
         try:
             self._transport.write_output_report(pkt)
             return ApplyResult(
                 status=ApplyStatus.SENT,
                 device_id=self._info.device_id,
-                message=f"Sent mode {mode_id} ({KAUS_LIGHTING_MODES[mode_id]}) to MI_02&COL02.",
+                message=f"Modo {mode_id} ({KAUS_LIGHTING_MODES[mode_id]}) enviado para MI_02&COL02.",
                 raw_hex=pkt[:8].hex(" ").upper(),
             )
         except Exception as exc:
             return ApplyResult(
-                status=ApplyStatus.ERROR,
+                status=ApplyStatus.FAILED,
                 device_id=self._info.device_id,
-                message=f"HID write error: {exc}",
+                message=f"Erro na escrita HID: {exc}",
             )
+
+    def apply_dpi(self, stages: list[int], active_index: int) -> ApplyResult:
+        pkt = build_dpi_packet(stages, active_index)
+        return self._send_packet(pkt, f"DPI atualizado (estágio ativo #{active_index + 1}: {stages[active_index]} DPI).")
+
+    def apply_system_settings(
+        self, report_rate: int = 4, debounce: int = 8, sleep_light: int = 4, esports: int = 1, lod: int = 1, scroll: int = 1
+    ) -> ApplyResult:
+        pkt = build_system_packet(report_rate, debounce, sleep_light, esports, lod, scroll)
+        return self._send_packet(pkt, "Configurações de desempenho/sensor enviadas (polling/LOD/debounce/sono).")
+
+    def _send_packet(self, pkt: bytes, success_msg: str) -> ApplyResult:
+        if not self._transport.is_open and not self._transport.open():
+            return ApplyResult(ApplyStatus.FAILED, "Falha ao abrir interface MI_02&COL02.", self._info.device_id)
+        try:
+            self._transport.write_output_report(pkt)
+            return ApplyResult(ApplyStatus.SENT, success_msg, self._info.device_id, pkt[:10].hex(" ").upper())
+        except Exception as exc:
+            return ApplyResult(ApplyStatus.FAILED, f"Erro HID: {exc}", self._info.device_id)
 
     def turn_off_lighting(self) -> ApplyResult:
         return self.apply_mode(0)

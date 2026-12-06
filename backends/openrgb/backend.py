@@ -11,6 +11,7 @@ from core.capability_manager.models import (
     DeviceInfo,
     LightingModeInfo,
     RgbColor,
+    ZoneInfo,
 )
 
 ORGB_MAGIC = b"ORGB"
@@ -19,6 +20,7 @@ NET_PACKET_ID_REQUEST_CONTROLLER_DATA = 1
 NET_PACKET_ID_REQUEST_PROTOCOL_VERSION = 40
 NET_PACKET_ID_SET_CLIENT_NAME = 50
 NET_PACKET_ID_RGBCONTROLLER_UPDATELEDS = 1050
+NET_PACKET_ID_RGBCONTROLLER_UPDATEZONELEDS = 1051
 NET_PACKET_ID_RGBCONTROLLER_SETCUSTOMMODE = 1100
 NET_PACKET_ID_RGBCONTROLLER_UPDATEMODE = 1101
 
@@ -94,21 +96,42 @@ class OpenRgbDeviceController(DeviceController):
     def apply_color(self, color: RgbColor, brightness: int = 100) -> ApplyResult:
         sock = self._sock_factory()
         if sock is None:
-            return ApplyResult(ApplyStatus.ERROR, "OpenRGB server disconnected.", self._info.device_id)
-        scale = max(0, min(100, brightness)) / 100.0
-        r, g, b = int(color.r * scale), int(color.g * scale), int(color.b * scale)
-        led_data = struct.pack("<BBBx", r, g, b) * max(1, self._num_leds)
+            return ApplyResult(ApplyStatus.FAILED, "Servidor OpenRGB desconectado.", self._info.device_id)
+        c = color.scaled(brightness)
+        led_data = struct.pack("<BBBx", c.r, c.g, c.b) * max(1, self._num_leds)
         payload = struct.pack("<IH", 4 + 2 + len(led_data), max(1, self._num_leds)) + led_data
         try:
             sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_SETCUSTOMMODE))
             sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_UPDATELEDS, payload))
             return ApplyResult(
                 ApplyStatus.SENT,
-                f"Applied {color.to_hex()} ({brightness}%) via OpenRGB SDK.",
+                f"Cor {color.to_hex()} ({brightness}%) enviada via OpenRGB SDK.",
                 self._info.device_id,
             )
         except Exception as exc:
-            return ApplyResult(ApplyStatus.ERROR, f"OpenRGB send failed: {exc}", self._info.device_id)
+            return ApplyResult(ApplyStatus.FAILED, f"Falha ao enviar para OpenRGB: {exc}", self._info.device_id)
+
+    def apply_zone_color(self, zone_id: int, color: RgbColor, brightness: int = 100) -> ApplyResult:
+        sock = self._sock_factory()
+        if sock is None:
+            return ApplyResult(ApplyStatus.FAILED, "Servidor OpenRGB desconectado.", self._info.device_id)
+        zones = self._info.zone_details
+        if not (0 <= zone_id < len(zones)):
+            return ApplyResult(ApplyStatus.UNSUPPORTED, f"Zona {zone_id} inválida.", self._info.device_id)
+        z = zones[zone_id]
+        c = color.scaled(brightness)
+        led_data = struct.pack("<BBBx", c.r, c.g, c.b) * max(1, z.leds_count)
+        payload = struct.pack("<IIH", 4 + 4 + 2 + len(led_data), zone_id, max(1, z.leds_count)) + led_data
+        try:
+            sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_SETCUSTOMMODE))
+            sock.sendall(_pack_pkt(self._idx, NET_PACKET_ID_RGBCONTROLLER_UPDATEZONELEDS, payload))
+            return ApplyResult(
+                ApplyStatus.SENT,
+                f"Zona '{z.name}' -> {color.to_hex()} ({brightness}%) enviada.",
+                self._info.device_id,
+            )
+        except Exception as exc:
+            return ApplyResult(ApplyStatus.FAILED, f"Falha na zona '{z.name}': {exc}", self._info.device_id)
 
     def apply_mode(
         self, mode_id: int, brightness: int = 100, speed: int = 50, color: Optional[RgbColor] = None
@@ -196,15 +219,19 @@ class OpenRgbBackend(BackendInterface):
             num_zones = struct.unpack_from("<H", data, off)[0]
             off += 2
             zones: List[str] = []
-            for _ in range(num_zones):
+            zone_details: List[ZoneInfo] = []
+            for z_idx in range(num_zones):
                 z_name, off = _read_str(data, off)
                 # zone_type(4), leds_min(4), leds_max(4), leds_count(4)
+                _, _, _, leds_count = struct.unpack_from("<IIII", data, off)
                 off += 16
                 matrix_len = struct.unpack_from("<H", data, off)[0]
                 off += 2 + matrix_len
                 zones.append(z_name)
+                zone_details.append(ZoneInfo(zone_id=z_idx, name=z_name, leds_count=leds_count))
             num_leds = struct.unpack_from("<H", data, off)[0]
 
+            has_direct = any(m.name.lower() == "direct" for m in modes)
             cat = OPENRGB_TYPE_MAP.get(dev_type, "accessory")
             info = DeviceInfo(
                 device_id=f"openrgb_{idx}",
@@ -218,11 +245,13 @@ class OpenRgbBackend(BackendInterface):
                     static_color=CapabilityState.SUPPORTED,
                     custom_rgb=CapabilityState.SUPPORTED,
                     preset_effects=CapabilityState.SUPPORTED if modes else CapabilityState.UNSUPPORTED,
+                    realtime_direct=CapabilityState.SUPPORTED if has_direct else CapabilityState.UNSUPPORTED,
                     brightness=CapabilityState.SUPPORTED,
                     individual_zones=CapabilityState.SUPPORTED if len(zones) > 1 else CapabilityState.UNSUPPORTED,
                 ),
                 modes=modes,
                 zones=zones,
+                zone_details=zone_details,
             )
             return OpenRgbDeviceController(idx, info, num_leds, lambda: self._sock)
         except Exception:

@@ -84,7 +84,7 @@ class DeviceManager:
         if kbd_ifaces:
             self._inventory_only.append(DeviceInfo(
                 device_id="inv_kbd_1a2c_96f5",
-                name="USB Gaming Keyboard (VID 1A2C:96F5)",
+                name="Teclado Gamer USB Semico (1A2C:96F5)",
                 category="keyboard",
                 backend="inventory_only",
                 connection="USB",
@@ -94,7 +94,26 @@ class DeviceManager:
                 controllable=False,
                 hardware_key="1A2C:96F5",
                 capabilities=DeviceCapabilities(),
-                notes="Detected via HID; no documented RGB protocol confirmed yet.",
+                notes="Controlador OEM Semico detectado (MI_01&COL07 FF01). Sem protocolo RGB documentado; somente leitura.",
+            ))
+
+        # Include Gigabyte RTX 3050 Gaming OC if not claimed by OpenRGB
+        if not any(c.info.category == "gpu" for c in self._controllers.values()):
+            self._inventory_only.append(DeviceInfo(
+                device_id="inv_gpu_gigabyte_rtx3050",
+                name="Gigabyte GeForce RTX 3050 Gaming OC 8G",
+                category="gpu",
+                backend="inventory_only",
+                connection="PCIe (10DE:2584 / 1458:4134)",
+                connected=True,
+                controllable=False,
+                hardware_key="1458:4134",
+                capabilities=DeviceCapabilities(
+                    static_color=CapabilityState.PENDING_VALIDATION,
+                    custom_rgb=CapabilityState.PENDING_VALIDATION,
+                ),
+                zones=["Logo Lateral Gigabyte / AORUS"],
+                notes="RGB físico confirmado (RGB Fusion 2.0). Requer OpenRGB com permissão I2C/PawnIO elevada ou GCC.",
             ))
 
     def _check_competing_services(self) -> None:
