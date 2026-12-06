@@ -1,9 +1,10 @@
-"""NEXUS 2.0 Interactive Vector Setup Visualizer & Draggable Spatial Layout."""
+"""NEXUS 3.0 Pixel Room (Isometric) & Spatial Editor Canvas using pixel-art sprites."""
 from typing import Dict, List, Optional
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 from core.capability_manager.models import ApplyStatus, DeviceInfo, SpatialNode
+from ui.pixel_sprites import render_pixel_sprite
 
 
 class SetupCanvas(QWidget):
@@ -22,8 +23,13 @@ class SetupCanvas(QWidget):
         self._nodes: Dict[str, SpatialNode] = {}
         self._rects: Dict[str, QRectF] = {}
         self._organize_mode = False
+        self._view_mode = "pixel_room"  # "pixel_room" or "spatial"
         self._dragging_id: Optional[str] = None
         self._drag_offset = QPointF(0, 0)
+
+    def set_view_mode(self, mode: str) -> None:
+        self._view_mode = mode
+        self.update()
 
     def set_organize_mode(self, enabled: bool) -> None:
         self._organize_mode = enabled
@@ -92,87 +98,36 @@ class SetupCanvas(QWidget):
             self.setCursor(Qt.CursorShape.OpenHandCursor if self._organize_mode else Qt.CursorShape.PointingHandCursor)
             self.layoutChanged.emit(dict(self._nodes))
 
-    def _draw_component_vector(self, p: QPainter, category: str, area: QRectF, glow: QColor) -> None:
-        p.save()
-        cx, cy = area.center().x(), area.center().y()
-        s = min(area.width() / 110.0, area.height() / 76.0, 1.0)
-        p.translate(cx, cy)
-        p.scale(s, s)
-        cx, cy = 0.0, 0.0
-        pen_dim = QPen(QColor("#2F3E35"), 1.6)
-        pen_glow = QPen(glow, 2.2)
-
-        if category == "motherboard":
-            # ATX board outline + glowing ARGB header strips
-            board = QRectF(cx - 34, cy - 34, 68, 68)
-            p.setPen(pen_dim)
-            p.setBrush(QBrush(QColor("#141C18")))
-            p.drawRoundedRect(board, 6, 6)
-            p.setPen(pen_glow)
-            p.drawLine(QPointF(board.left() + 8, board.top() + 10), QPointF(board.left() + 8, board.bottom() - 10))
-            p.drawRoundedRect(QRectF(cx - 10, cy - 12, 24, 24), 4, 4)
-        elif category == "ram":
-            # Dual DIMM modules with top LED lightbars
-            for dx in (-16, 4):
-                stick = QRectF(cx + dx, cy - 30, 12, 60)
-                p.setPen(pen_dim)
-                p.setBrush(QBrush(QColor("#141C18")))
-                p.drawRoundedRect(stick, 3, 3)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(QBrush(glow))
-                p.drawRoundedRect(QRectF(stick.left() + 2, stick.top() + 2, 8, 52), 2, 2)
-        elif category == "mouse":
-            # Ergonomic mouse silhouette + glowing underglow & wheel
-            body = QRectF(cx - 20, cy - 32, 40, 64)
-            p.setPen(pen_glow)
-            p.setBrush(QBrush(QColor("#141C18")))
-            p.drawRoundedRect(body, 18, 20)
-            p.setPen(pen_dim)
-            p.drawLine(QPointF(body.left() + 2, cy - 6), QPointF(body.right() - 2, cy - 6))
-            p.setBrush(QBrush(glow))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.drawRoundedRect(QRectF(cx - 3, cy - 22, 6, 12), 3, 3)
-        elif category == "gpu":
-            # Triple-fan GPU shroud + side RGB logo bar
-            shroud = QRectF(cx - 46, cy - 20, 92, 40)
-            p.setPen(pen_dim)
-            p.setBrush(QBrush(QColor("#141C18")))
-            p.drawRoundedRect(shroud, 6, 6)
-            for fx in (-26, 0, 26):
-                p.drawEllipse(QPointF(cx + fx, cy + 2), 10, 10)
-            p.setBrush(QBrush(glow))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.drawRoundedRect(QRectF(shroud.left() + 10, shroud.top() + 3, 44, 4), 2, 2)
-        elif category == "keyboard":
-            # Compact keyboard frame + glowing key rows
-            kb = QRectF(cx - 48, cy - 20, 96, 40)
-            p.setPen(pen_dim)
-            p.setBrush(QBrush(QColor("#141C18")))
-            p.drawRoundedRect(kb, 6, 6)
-            p.setBrush(QBrush(glow))
-            p.setPen(Qt.PenStyle.NoPen)
-            for ry in (-10, -2, 6):
-                p.drawRoundedRect(QRectF(kb.left() + 8, cy + ry, kb.width() - 16, 4), 2, 2)
-        else:
-            p.setPen(pen_glow)
-            p.drawEllipse(QPointF(cx, cy), 22, 22)
-        p.restore()
+    def _draw_isometric_room_backdrop(self, p: QPainter) -> None:
+        w, h = float(self.width()), float(self.height())
+        # Isometric desk surface polygon (purely decorative)
+        desk = QPolygonF([
+            QPointF(w * 0.06, h * 0.65),
+            QPointF(w * 0.50, h * 0.45),
+            QPointF(w * 0.94, h * 0.65),
+            QPointF(w * 0.50, h * 0.92),
+        ])
+        p.setPen(QPen(QColor("#1E3026"), 2.0))
+        p.setBrush(QBrush(QColor("#0C130F")))
+        p.drawPolygon(desk)
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(self.rect(), QColor("#0A0E0C"))
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        p.fillRect(self.rect(), QColor("#080C0A"))
 
-        # Subtle dot grid
-        p.setPen(QColor("#18211C"))
-        for gx in range(20, self.width(), 28):
-            for gy in range(20, self.height(), 28):
-                p.drawPoint(gx, gy)
+        if self._view_mode == "pixel_room":
+            self._draw_isometric_room_backdrop(p)
+        else:
+            p.setPen(QColor("#18251E"))
+            for gx in range(16, self.width(), 24):
+                for gy in range(16, self.height(), 24):
+                    p.drawRect(gx, gy, 2, 2)
 
         self._rects.clear()
         if not self._devices:
-            p.setPen(QColor("#95A59B"))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Nenhum dispositivo detectado no momento.")
+            p.setPen(QColor("#91A89A"))
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Nenhum dispositivo detectado.")
             return
 
         w, h = float(self.width()), float(self.height())
@@ -187,33 +142,34 @@ class SetupCanvas(QWidget):
             hex_c = self._device_colors.get(dev.device_id, self._default_hex)
 
             if is_excl:
-                glow = QColor("#2B362F")
+                glow = "#263D30"
             elif dev.controllable:
-                glow = QColor(hex_c)
-                if st not in (ApplyStatus.SENT, ApplyStatus.ACKNOWLEDGED, ApplyStatus.VERIFIED):
-                    glow.setAlpha(155)
+                glow = hex_c
             else:
-                glow = QColor("#3E4C44")
+                glow = "#3D4F45"
 
-            p.setBrush(QBrush(QColor("#101512")))
-            p.setPen(QPen(QColor("#00E878") if is_sel else QColor("#26332B"), 2.0 if is_sel else 1.1))
-            p.drawRoundedRect(rect, 12, 12)
+            # Pixel stepped card
+            p.setBrush(QBrush(QColor("#121A16")))
+            p.setPen(QPen(QColor("#00FF66") if is_sel else QColor("#263D30"), 2.0))
+            p.drawRect(rect)
 
-            # Vector illustration in upper area
-            vec_rect = QRectF(rect.left() + 10, rect.top() + 14, rect.width() - 20, max(70.0, rect.height() * 0.48))
-            self._draw_component_vector(p, dev.category, vec_rect, glow)
+            # Nearest-neighbor pixel-art sprite
+            pix = render_pixel_sprite(dev.category, glow, scale=3)
+            sx = rect.center().x() - pix.width() / 2.0
+            sy = rect.top() + 12
+            p.drawPixmap(int(sx), int(sy), pix)
 
-            # Name & badge
-            p.setPen(QColor("#F0F6F2"))
-            p.setFont(QFont("Segoe UI", 9, QFont.Weight.DemiBold))
+            # Name & Status badge
+            p.setPen(QColor("#EDF7F0"))
+            p.setFont(QFont("Consolas", 9, QFont.Weight.Bold))
             p.drawText(
-                QRectF(rect.left() + 10, vec_rect.bottom() + 4, rect.width() - 20, 36),
+                QRectF(rect.left() + 8, sy + pix.height() + 6, rect.width() - 16, 32),
                 Qt.AlignmentFlag.AlignHCenter | Qt.TextFlag.TextWordWrap,
                 dev.name,
             )
 
             badge_txt = "EXCLUÍDO" if is_excl else ("CONTROLÁVEL" if dev.controllable else "SOMENTE LEITURA")
-            badge_col = "#95A59B" if (is_excl or not dev.controllable) else "#00E878"
+            badge_col = "#91A89A" if (is_excl or not dev.controllable) else "#00FF66"
             p.setPen(QColor(badge_col))
-            p.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-            p.drawText(QRectF(rect.left() + 10, rect.bottom() - 24, rect.width() - 20, 18), Qt.AlignmentFlag.AlignHCenter, badge_txt)
+            p.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
+            p.drawText(QRectF(rect.left() + 8, rect.bottom() - 22, rect.width() - 16, 16), Qt.AlignmentFlag.AlignHCenter, badge_txt)

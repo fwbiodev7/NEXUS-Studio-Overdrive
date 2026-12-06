@@ -24,6 +24,8 @@ from core.library.manager import export_nexusfx, import_nexusfx, migrate_v2_prof
 from core.performance.monitor import HardwareMonitor
 from core.plugins.base import NexusPlugin, PluginMetadata, PluginRegistry
 from core.sync.manager import GamingSyncWatcher, thermal_color
+from ui.pixel_sprites import render_pixel_sprite
+from ui.pixel_themes import PIXEL_THEMES, build_theme_qss
 
 
 def test_effect_determinism_and_count():
@@ -104,3 +106,15 @@ def test_studio_scene_throughput_benchmark():
         evaluate_scene(scene, i * 0.02, 0.5, 0.5)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     assert elapsed_ms < 500.0  # 500 frames under 500ms
+
+
+def test_pixel_core_sprites_and_themes():
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance() or QApplication([])
+    for kind in ("mouse", "ram", "motherboard", "gpu", "keyboard", "cat_idle_0", "cat_idle_1"):
+        pix = render_pixel_sprite(kind, "#00FF66", scale=3)
+        assert not pix.isNull() and pix.width() > 0
+    assert len(PIXEL_THEMES) == 6
+    for tid in PIXEL_THEMES:
+        qss = build_theme_qss(tid)
+        assert "QMainWindow" in qss

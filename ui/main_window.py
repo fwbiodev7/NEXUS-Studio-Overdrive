@@ -36,14 +36,48 @@ from core.plugins.base import NexusPlugin, PluginMetadata, PluginRegistry
 from core.profiles.presets import LightingPreset, ProfileManager
 from devices.elg_kaus.protocol import KAUS_LIGHTING_MODES
 from ui.color_picker import ProColorEditor
+from core.effects.library import EFFECT_LIBRARY
 from ui.devicelab_page import DeviceLabPage
 from ui.effects_page import EffectsLibraryPage
 from ui.performance_page import PerformancePage
 from ui.peripherals_page import PeripheralsPage
+from ui.pixel_dashboard import PixelDashboardPage
+from ui.pixel_sprites import paint_dither_banner, render_pixel_sprite
+from ui.pixel_themes import PIXEL_THEMES, build_theme_qss
 from ui.setup_canvas import SetupCanvas
 from ui.studio_page import NexusStudioPage
 from ui.sync_page import SyncPage
-from ui.theme import NEXUS_V2_QSS, NexusLogo, ToastBanner, create_nexus_icon
+from ui.theme import NexusLogo, ToastBanner, create_nexus_icon
+
+
+class PixelHeroBanner(QFrame):
+    """Dithered Pixel Core hero banner for the active lighting effect."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("Card")
+        self.setFixedHeight(78)
+        self._hex = "#00FF66"
+        self._title = "Deus das Histórias — Energia Arcana"
+        self._sub = "NEXUS STUDIO 3.0 • PIXEL CORE"
+
+    def set_effect(self, title: str, hex_color: str) -> None:
+        self._title = title
+        self._hex = hex_color
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        from PySide6.QtGui import QColor, QPainter, QPen
+        p = QPainter(self)
+        paint_dither_banner(p, self.width(), self.height(), self._hex, "#0E1512")
+        p.setPen(QPen(QColor("#263D30"), 2))
+        p.drawRect(1, 1, self.width() - 2, self.height() - 2)
+        p.setPen(QColor("#B8FFD5"))
+        p.setFont(QFont("Consolas", 13, QFont.Weight.Bold))
+        p.drawText(18, 34, self._title)
+        p.setPen(QColor("#91A89A"))
+        p.setFont(QFont("Consolas", 9))
+        p.drawText(18, 56, self._sub)
 
 
 class NexusMainWindow(QMainWindow):
@@ -75,14 +109,17 @@ class NexusMainWindow(QMainWindow):
         self._sidebar_collapsed = False
         self._realtime_apply = False
         self._force_quit = False
+        self._current_theme = "pixel_core"
+        self._mascot_enabled = True
+        self._cat_frame = 0
         self._spatial_nodes = self.profiles.load_spatial_layout()
         self.engine.set_spatial_nodes(self._spatial_nodes)
 
-        self.setWindowTitle("NEXUS Studio 3.0 — Your hardware. Your rules.")
+        self.setWindowTitle("NEXUS Studio 3.0 — Pixel Core | Your hardware. Your rules.")
         self.setWindowIcon(create_nexus_icon(64))
         self.resize(1280, 800)
         self.setMinimumSize(1020, 660)
-        self.setStyleSheet(NEXUS_V2_QSS)
+        self.setStyleSheet(build_theme_qss(self._current_theme))
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -139,6 +176,16 @@ class NexusMainWindow(QMainWindow):
         self.refresh_btn = QPushButton("Atualizar Hardware")
         self.refresh_btn.clicked.connect(self.refresh_devices)
         sb.addWidget(self.refresh_btn, alignment=Qt.AlignmentFlag.AlignCenter)
+
+        self.mascot_lbl = QLabel()
+        self.mascot_lbl.setToolTip("Mascote NEXUS (opcional em Configurações)")
+        self.mascot_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sb.addWidget(self.mascot_lbl)
+        self._cat_timer = QTimer(self)
+        self._cat_timer.setInterval(650)
+        self._cat_timer.timeout.connect(self._tick_mascot)
+        self._cat_timer.start()
+        self._tick_mascot()
         root.addWidget(self.sidebar)
 
         # Right pane
@@ -240,53 +287,31 @@ class NexusMainWindow(QMainWindow):
     def _on_nav(self, idx: int) -> None:
         self.pages.setCurrentIndex(idx)
 
-    # ---------------- Page 0: Início (Dashboard) ----------------
     def _build_home_page(self) -> None:
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(22, 18, 22, 18)
-        lay.setSpacing(14)
+        self.dashboard_page = PixelDashboardPage()
+        self.dashboard_page.navigateTo.connect(self.nav.setCurrentRow)
+        self.dashboard_page.applyLibraryEffectId.connect(self._apply_effect_by_id)
+        self.pages.addWidget(self.dashboard_page)
 
-        # KPI Row
-        kpi_row = QHBoxLayout()
-        kpi_row.setSpacing(12)
-        self.kpi_detected = self._kpi_tile("Dispositivos Detectados", "0")
-        self.kpi_controllable = self._kpi_tile("Controláveis Agora", "0")
-        self.kpi_profile = self._kpi_tile("Perfil Ativo", self._active_preset_name)
-        self.kpi_color = self._kpi_tile("Cor Global (Prévia)", "#00FF66")
-        for tile in (self.kpi_detected, self.kpi_controllable, self.kpi_profile, self.kpi_color):
-            kpi_row.addWidget(tile)
-        lay.addLayout(kpi_row)
+        self._dash_timer = QTimer(self)
+        self._dash_timer.setInterval(2000)
+        self._dash_timer.timeout.connect(self._update_dashboard_metrics)
+        self._dash_timer.start()
 
-        # Visual Setup Preview
-        vis_card, v_lay = self._card("Visualização do Setup em Tempo Real")
-        self.home_canvas = SetupCanvas()
-        self.home_canvas.deviceSelected.connect(self._select_device_and_open_setup)
-        v_lay.addWidget(self.home_canvas, 1)
-        lay.addWidget(vis_card, 1)
+    def _update_dashboard_metrics(self) -> None:
+        if hasattr(self, "dashboard_page"):
+            snap = self.monitor.sample()
+            self.dashboard_page.update_state(
+                self.dm.all_devices,
+                self._active_preset_name,
+                self._preview_color.to_hex(),
+                snap,
+            )
 
-        # Quick Actions & Alerts
-        bot_row = QHBoxLayout()
-        act_card, a_lay = self._card("Ações Rápidas")
-        a_btns = QHBoxLayout()
-        for pid in ("deus_das_historias", "gothic_eclipse", "cyberpunk", "stealth"):
-            pr = next((p for p in self.profiles.list_presets() if p.preset_id == pid), None)
-            if pr:
-                b = QPushButton(pr.name)
-                b.clicked.connect(lambda _=False, preset=pr: self._apply_preset(preset))
-                a_btns.addWidget(b)
-        a_lay.addLayout(a_btns)
-        bot_row.addWidget(act_card, 2)
-
-        alert_card, al_lay = self._card("Alertas do Sistema")
-        self.home_alerts_lbl = QLabel("Nenhum conflito detectado.")
-        self.home_alerts_lbl.setWordWrap(True)
-        self.home_alerts_lbl.setStyleSheet("color: #95A59B;")
-        al_lay.addWidget(self.home_alerts_lbl)
-        bot_row.addWidget(alert_card, 1)
-        lay.addLayout(bot_row)
-
-        self.pages.addWidget(page)
+    def _apply_effect_by_id(self, effect_id: str) -> None:
+        eff = next((e for e in EFFECT_LIBRARY if e.effect_id == effect_id), None)
+        if eff:
+            self._apply_library_effect(eff)
 
     def _kpi_tile(self, title: str, val: str) -> QFrame:
         f = QFrame()
@@ -315,8 +340,16 @@ class NexusMainWindow(QMainWindow):
         lay.setSpacing(12)
 
         top_bar = QHBoxLayout()
+        self.room_btn = QPushButton("Pixel Room (Isométrico)")
+        self.room_btn.setObjectName("PrimaryBtn")
+        self.room_btn.clicked.connect(lambda: self._set_setup_mode("pixel_room"))
+        self.spatial_btn = QPushButton("Spatial Editor (2D)")
+        self.spatial_btn.clicked.connect(lambda: self._set_setup_mode("spatial"))
         self.org_chk = QCheckBox("Modo Organizar Setup (arrastar componentes)")
         self.org_chk.toggled.connect(self._toggle_organize_mode)
+        top_bar.addWidget(self.room_btn)
+        top_bar.addWidget(self.spatial_btn)
+        top_bar.addSpacing(12)
         top_bar.addWidget(self.org_chk)
         top_bar.addStretch()
         lay.addLayout(top_bar)
@@ -566,25 +599,53 @@ class NexusMainWindow(QMainWindow):
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.setContentsMargins(22, 18, 22, 18)
-        card, c_lay = self._card("Preferências do NEXUS RGB 2.0")
+        card, c_lay = self._card("Preferências do NEXUS Studio 3.0 — Pixel Core")
+        t_row = QHBoxLayout()
+        self.theme_combo = QComboBox()
+        for tid, th in PIXEL_THEMES.items():
+            self.theme_combo.addItem(th.name, tid)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
+        t_row.addWidget(QLabel("Tema Visual (não altera iluminação física):"))
+        t_row.addWidget(self.theme_combo)
+        c_lay.addLayout(t_row)
+
+        self.chk_mascot = QCheckBox("Exibir mascote gato preto na barra lateral")
+        self.chk_mascot.setChecked(True)
+        self.chk_mascot.toggled.connect(self._on_mascot_toggled)
+        c_lay.addWidget(self.chk_mascot)
         c_lay.addWidget(QLabel("• Idioma padrão: Português (Brasil) — PT-BR"))
         c_lay.addWidget(QLabel("• Política de segurança: Nenhuma escrita experimental ou alteração de firmware/BIOS."))
-        c_lay.addWidget(QLabel("• Economia de CPU: Efeitos pausam automaticamente quando a janela é minimizada."))
         lay.addWidget(card)
         lay.addStretch()
         self.pages.addWidget(page)
+
+    def _on_theme_changed(self) -> None:
+        tid = self.theme_combo.currentData()
+        self._current_theme = tid
+        self.setStyleSheet(build_theme_qss(tid))
+
+    def _on_mascot_toggled(self, checked: bool) -> None:
+        self._mascot_enabled = checked
+        self.mascot_lbl.setVisible(checked and not self._sidebar_collapsed)
+
+    def _tick_mascot(self) -> None:
+        if self._mascot_enabled and not self._sidebar_collapsed:
+            self._cat_frame = 1 - self._cat_frame
+            kind = f"cat_idle_{self._cat_frame}"
+            self.mascot_lbl.setPixmap(render_pixel_sprite(kind, "#00FF66", scale=3))
+
+    def _set_setup_mode(self, mode: str) -> None:
+        self.setup_canvas.set_view_mode(mode)
+        self.room_btn.setObjectName("PrimaryBtn" if mode == "pixel_room" else "")
+        self.spatial_btn.setObjectName("PrimaryBtn" if mode == "spatial" else "")
+        self.setStyleSheet(build_theme_qss(self._current_theme))
 
     # ---------------- Logic & Refresh ----------------
     def refresh_devices(self) -> None:
         devs = self.dm.refresh()
         ctrl_cnt = sum(1 for d in devs if d.controllable)
         self.hdr_status.setText(f"Conectado • {len(devs)} dispositivos ({ctrl_cnt} controláveis)")
-        self._set_kpi(self.kpi_detected, str(len(devs)))
-        self._set_kpi(self.kpi_controllable, str(ctrl_cnt))
-        self._set_kpi(self.kpi_profile, self._active_preset_name)
-        self._set_kpi(self.kpi_color, self._preview_color.to_hex())
-
-        self.home_alerts_lbl.setText("\n".join(self.dm.warnings) if self.dm.warnings else "Nenhum conflito detectado.")
+        self._update_dashboard_metrics()
 
         # Update Integrations labels
         exe = self.openrgb_mgr.find_executable()
@@ -624,8 +685,10 @@ class NexusMainWindow(QMainWindow):
         excl = {d.device_id for d in devs if self.engine.is_excluded(d.device_id)}
         res_map = {k: v.status for k, v in self.engine.last_results.items()}
         hx = self._preview_color.to_hex()
-        self.home_canvas.set_state(devs, hx, res_map, excl, self._selected_id, spatial_nodes=self._spatial_nodes)
-        self.setup_canvas.set_state(devs, hx, res_map, excl, self._selected_id, spatial_nodes=self._spatial_nodes)
+        if hasattr(self, "setup_canvas"):
+            self.setup_canvas.set_state(devs, hx, res_map, excl, self._selected_id, spatial_nodes=self._spatial_nodes)
+        if hasattr(self, "dashboard_page"):
+            self.dashboard_page.room.set_glow(hx)
 
     def _select_device_and_open_setup(self, device_id: str) -> None:
         self._on_setup_selected(device_id)
@@ -674,7 +737,7 @@ class NexusMainWindow(QMainWindow):
         self._preview_color = c
         self._brightness = bright
         self._speed = spd
-        self._set_kpi(self.kpi_color, c.to_hex())
+        self._update_dashboard_metrics()
         self._refresh_canvases()
         if self._realtime_apply:
             self._apply_global_color()
@@ -698,7 +761,9 @@ class NexusMainWindow(QMainWindow):
         self._brightness = preset.brightness
         self._speed = preset.speed
         self.hdr_profile.setText(f"Perfil: {preset.name}")
-        self._set_kpi(self.kpi_profile, preset.name)
+        if hasattr(self, "dashboard_page"):
+            self.dashboard_page.hero.set_effect(preset.name, preset.mode.upper(), preset.primary_hex)
+            self._update_dashboard_metrics()
         self.color_editor.set_color(preset.primary_color)
         results = self.engine.apply_preset(preset)
         self.lighting_status_box.setPlainText(
@@ -713,6 +778,9 @@ class NexusMainWindow(QMainWindow):
         s = pal[1] if len(pal) > 1 else RgbColor(0, 0, 0)
         res = self.engine.start_effect(eff.effect_id, p, s, self._brightness, eff.default_speed or self._speed)
         sent = sum(1 for r in res if r.status == ApplyStatus.SENT)
+        if hasattr(self, "dashboard_page"):
+            self.dashboard_page.hero.set_effect(eff.name, eff.category, eff.palette[0])
+            self._update_dashboard_metrics()
         self.toast.show_message(f"Efeito '{eff.name}' aplicado em {sent} dispositivo(s) Direct Mode.", "info")
         self._refresh_canvases()
 
