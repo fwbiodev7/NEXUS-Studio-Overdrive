@@ -6,5 +6,6 @@
   "mode": "breathing",
   "brightness": 85,
   "speed": 25,
-  "description": "Vermelho carmesim profundo com pulsação lenta e sombria."
+  "description": "Vermelho carmesim profundo com pulsação lenta e sombria.",
+  "schema_version": "3.0"
 }

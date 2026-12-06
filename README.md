@@ -1,20 +1,22 @@
-# NEXUS RGB 2.0 — Universal Control Hub
+# NEXUS STUDIO 3.0 — PROJECT SINGULARITY
+**Your hardware. Your rules.**
 
-Central desktop modular em Python + PySide6 para gerenciamento unificado de iluminação RGB e periféricos no Windows, com suporte nativo ao **ELG KAUS Wireless (MGKS)** e integração automatizada com **OpenRGB SDK**.
+Plataforma desktop modular de terceira geração para gerenciamento de hardware, iluminação procedural em camadas, configuração de periféricos e monitoramento local em Windows x64.
 
 > **Aviso:** Projeto independente, sem afiliação oficial com ELG, ASUS, Kingston, Gigabyte, Semico ou Telink.
 
 ## Executáveis Portáteis (Windows x64)
-- **v2.0 (Atual):** `builds\NEXUS-RGB-2.0.exe`
+- **v3.0 (Atual):** `builds\NEXUS-STUDIO-3.0.exe`
+- **v2.0 (Preservada):** `builds\NEXUS-RGB-2.0.exe`
 - **v1.0 (Preservada):** `builds\NEXUS-RGB.exe`
 
-## Funcionalidades Principais (v2.0)
-- **Identidade Visual NEXUS 2.0:** Dark mode (`#080B0A` / `#101512` / `#00E878`), logotipo vetorial original, barra lateral recolhível 100% em PT-BR e notificações em toast.
-- **Visualização Interativa & Layout Espacial:** Representações vetoriais dinâmicas para Placa-mãe, Memórias RAM, GPU, Mouse e Teclado com modo *Organizar Setup* arrastável salvo localmente.
-- **Editor Profissional de Iluminação:** Roda de tonalidade + quadrado SV customizados (`QPainter`), HEX/RGB, brilho, velocidade, favoritas e controle por zonas (`Aura Mainboard`, `ARGB Header 1/2`, `Fury Slot 1/2`).
-- **Motor de Efeitos & Presets:** 11 efeitos em tempo real (~20 FPS assíncrono em dispositivos Direct Mode) e 8 presets cinematográficos (*Deus das Histórias*, *Gothic Eclipse*, *Cyberpunk*, *Arcane*, *Stealth*, *Pure White*, *Frost*, *Inferno*) + perfis customizados.
-- **Módulo ELG KAUS:** Modos oficiais (`0C 21 0B 00 00 <modo>`), DPI (`0C 63 10 ...`) e sistema/LOD (`0C 61 0B ...`), mantendo transparência sobre a ausência de RGB customizado no firmware/software oficial.
-- **Integrações & Concorrência:** Gerenciamento do servidor OpenRGB SDK (`127.0.0.1:6742`) e detecção/pausa temporária do `SignalRgb.Service` com restauração.
+## Pilares Implementados (v3.0)
+- **NEXUS Control Center:** Gerenciamento granular de dispositivos + página dedicada ao **ELG KAUS Wireless (MGKS)** com 7 estágios de DPI, polling rate (`125..1000 Hz`), LOD, debounce, suspensão, mapeamento de botões e modos nativos (`0C 21 0B 00 00 <modo>`).
+- **NEXUS Lighting Studio:** Timeline com scrubbing/play/pause/loop, keyframes com 5 curvas de easing, 7 modos de mesclagem (`normal`, `add`, `screen`, `multiply`, `overlay`, `max`, `min`), cache de quadros idênticos e composição multicamada em passo único.
+- **NEXUS Library (62 Efeitos & `.nexusfx`):** 62 efeitos procedurais determinísticos + Coleção Definitiva **DARKLIGHT** (*Deus das Histórias*, *Ultimate Loki*, *Ruptura Arcana*, *Gothic Eclipse*, *Serafim Carmesim*, *Arconte*) + importação/exportação `.nexusfx` validada + migração de perfis V2→V3.
+- **NEXUS Performance:** Monitoramento local somente leitura via `psutil` e NVIDIA `NVML` (CPU, GPU RTX 3050, VRAM, temperatura, energia, RAM e disco).
+- **NEXUS Sync:** *Thermal Sync*, *Gaming Sync* (por executável, sem injeção), *Night Mode* e *Spatial Sync* (todos opcionais e desativados por padrão).
+- **NEXUS Device Lab & Plugins:** API interna versionada (`PluginRegistry`), registro de capacidades e bandeja do sistema (`QSystemTrayIcon`).
 
 ## Execução e Testes
 ```powershell

@@ -176,6 +176,7 @@ class LightingEngine:
 
         self._stop_evt.clear()
         start_t = time.monotonic()
+        last_sent: Dict[str, RgbColor] = {}
 
         def _loop():
             while not self._stop_evt.is_set():
@@ -188,8 +189,11 @@ class LightingEngine:
                     node = self._spatial.get(dev.device_id)
                     sx = node.x if node else (idx / max(1, len(direct_targets)))
                     sy = node.y if node else 0.5
-                    col = evaluate_scene(scene, t_sec, sx, sy)
-                    ctrl.apply_color(col, brightness)
+                    col = evaluate_scene(scene, t_sec, sx, sy, dev.device_id)
+                    scaled = col.scaled(brightness)
+                    if last_sent.get(dev.device_id) != scaled:
+                        ctrl.apply_color(col, brightness)
+                        last_sent[dev.device_id] = scaled
                     frame_colors[dev.device_id] = col
                 if on_frame:
                     on_frame(frame_colors)

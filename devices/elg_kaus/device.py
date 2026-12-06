@@ -91,7 +91,7 @@ class ElgKausController(DeviceController):
         return ApplyResult(
             status=ApplyStatus.UNSUPPORTED,
             device_id=self._info.device_id,
-            message="Mouse mantém efeito nativo (RGB customizado não suportado pelo hardware).",
+            message="RGB personalizado não confirmado no hardware; mouse mantém efeito nativo.",
         )
 
     def apply_buttons(self, slots: list[int]) -> ApplyResult:

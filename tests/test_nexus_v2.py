@@ -154,8 +154,8 @@ def test_managers_read_only():
 
 
 def test_expanded_library_studio_and_kaus_buttons(tmp_path):
-    assert len(EFFECT_LIBRARY) >= 40
-    dl = [e for e in EFFECT_LIBRARY if e.category == "Coleção DARKLIGHT"]
+    assert len(EFFECT_LIBRARY) >= 60
+    dl = [e for e in EFFECT_LIBRARY if e.category == "DARKLIGHT"]
     assert len(dl) == 6
     for e in EFFECT_LIBRARY:
         pal = [RgbColor.from_hex(h) for h in e.palette]

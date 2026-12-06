@@ -1,21 +1,47 @@
 """NEXUS RGB 2.0 Design System — Palette, QSS, Logo, Badges, and Toast Notifications."""
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 PALETTE = {
-    "bg": "#080B0A",
+    "bg": "#080A09",
     "surface": "#101512",
-    "elevated": "#171F1A",
-    "border": "#26332B",
+    "elevated": "#171E19",
+    "border": "#27352C",
     "primary": "#00E878",
-    "primary_hover": "#55FFA3",
+    "primary_hover": "#85FFB6",
     "secondary": "#8B9F91",
-    "text": "#F0F6F2",
-    "text_muted": "#95A59B",
+    "text": "#F2F7F4",
+    "text_muted": "#92A59A",
     "warning": "#E6B450",
     "error": "#EF626B",
 }
+
+
+def create_nexus_icon(size: int = 64) -> QIcon:
+    pix = QPixmap(size, size)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    cx, cy = size / 2.0, size / 2.0
+    r = size * 0.44
+    pts = [
+        QPointF(cx, cy - r),
+        QPointF(cx + r * 0.866, cy - r * 0.5),
+        QPointF(cx + r * 0.866, cy + r * 0.5),
+        QPointF(cx, cy + r),
+        QPointF(cx - r * 0.866, cy + r * 0.5),
+        QPointF(cx - r * 0.866, cy - r * 0.5),
+    ]
+    p.setBrush(QBrush(QColor("#101512")))
+    p.setPen(QPen(QColor("#00E878"), max(1.8, size * 0.05)))
+    p.drawPolygon(QPolygonF(pts))
+    p.setPen(QPen(QColor("#85FFB6"), max(2.0, size * 0.06), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.drawLine(QPointF(cx - r * 0.35, cy + r * 0.35), QPointF(cx - r * 0.35, cy - r * 0.35))
+    p.drawLine(QPointF(cx - r * 0.35, cy - r * 0.35), QPointF(cx + r * 0.35, cy + r * 0.35))
+    p.drawLine(QPointF(cx + r * 0.35, cy + r * 0.35), QPointF(cx + r * 0.35, cy - r * 0.35))
+    p.end()
+    return QIcon(pix)
 
 NEXUS_V2_QSS = """
 QMainWindow, QWidget {

@@ -15,10 +15,12 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QPushButton,
     QScrollArea,
     QSpinBox,
     QStackedWidget,
+    QSystemTrayIcon,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -27,15 +29,21 @@ from core.capability_manager.models import ApplyStatus, CapabilityState, RgbColo
 from core.device_manager.manager import DeviceManager
 from core.i18n.pt_br import PT_BR, translate_cap, translate_status
 from core.integrations.managers import OpenRgbManager, SignalRgbConflictManager
+from core.library.manager import migrate_v2_profiles
 from core.lighting_engine.engine import EFFECT_NAMES, LightingEngine
+from core.performance.monitor import HardwareMonitor
+from core.plugins.base import NexusPlugin, PluginMetadata, PluginRegistry
 from core.profiles.presets import LightingPreset, ProfileManager
 from devices.elg_kaus.protocol import KAUS_LIGHTING_MODES
 from ui.color_picker import ProColorEditor
+from ui.devicelab_page import DeviceLabPage
 from ui.effects_page import EffectsLibraryPage
+from ui.performance_page import PerformancePage
 from ui.peripherals_page import PeripheralsPage
 from ui.setup_canvas import SetupCanvas
 from ui.studio_page import NexusStudioPage
-from ui.theme import NEXUS_V2_QSS, NexusLogo, ToastBanner
+from ui.sync_page import SyncPage
+from ui.theme import NEXUS_V2_QSS, NexusLogo, ToastBanner, create_nexus_icon
 
 
 class NexusMainWindow(QMainWindow):
@@ -55,6 +63,9 @@ class NexusMainWindow(QMainWindow):
         self.root_dir = root_dir
         self.openrgb_mgr = openrgb_mgr or OpenRgbManager()
         self.signal_mgr = signal_mgr or SignalRgbConflictManager(root_dir / "research" / "signalrgb_state.txt")
+        self.monitor = HardwareMonitor()
+        self.plugins = self._init_plugins()
+        migrate_v2_profiles(root_dir / "profiles")
 
         self._preview_color = RgbColor(0, 255, 102)
         self._brightness = 100
@@ -63,12 +74,14 @@ class NexusMainWindow(QMainWindow):
         self._active_preset_name = "Deus das Histórias"
         self._sidebar_collapsed = False
         self._realtime_apply = False
+        self._force_quit = False
         self._spatial_nodes = self.profiles.load_spatial_layout()
         self.engine.set_spatial_nodes(self._spatial_nodes)
 
-        self.setWindowTitle(PT_BR["app_title"])
-        self.resize(1240, 780)
-        self.setMinimumSize(980, 640)
+        self.setWindowTitle("NEXUS Studio 3.0 — Your hardware. Your rules.")
+        self.setWindowIcon(create_nexus_icon(64))
+        self.resize(1280, 800)
+        self.setMinimumSize(1020, 660)
         self.setStyleSheet(NEXUS_V2_QSS)
 
         central = QWidget()
@@ -87,8 +100,8 @@ class NexusMainWindow(QMainWindow):
         brand_row = QHBoxLayout()
         brand_row.setContentsMargins(16, 0, 12, 8)
         self.logo = NexusLogo(28)
-        self.brand_lbl = QLabel("NEXUS RGB 2.0")
-        self.brand_lbl.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
+        self.brand_lbl = QLabel("NEXUS STUDIO 3.0")
+        self.brand_lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
         self.brand_lbl.setStyleSheet("color: #00E878;")
         self.collapse_btn = QPushButton("«")
         self.collapse_btn.setFixedSize(28, 28)
@@ -106,9 +119,12 @@ class NexusMainWindow(QMainWindow):
             ("◈", PT_BR["nav_home"]),
             ("⊞", PT_BR["nav_setup"]),
             ("◉", PT_BR["nav_lighting"]),
-            ("◫", "Periféricos"),
-            ("✦", "Efeitos"),
-            ("✧", "NEXUS Studio"),
+            ("◫", "Control Center"),
+            ("✦", "Biblioteca (62)"),
+            ("✧", "Lighting Studio"),
+            ("⚡", "NEXUS Sync"),
+            ("◔", "Performance"),
+            ("⛭", "Device Lab"),
             ("▤", PT_BR["nav_profiles"]),
             ("⇄", PT_BR["nav_integrations"]),
             ("◷", PT_BR["nav_diagnostics"]),
@@ -175,11 +191,22 @@ class NexusMainWindow(QMainWindow):
         self.studio_page.notify.connect(self.toast.show_message)
         self.pages.addWidget(self.studio_page)
 
+        self.sync_page = SyncPage(self.engine, self.monitor, self.profiles)
+        self.sync_page.notify.connect(self.toast.show_message)
+        self.pages.addWidget(self.sync_page)
+
+        self.perf_page = PerformancePage(self.monitor)
+        self.pages.addWidget(self.perf_page)
+
+        self.lab_page = DeviceLabPage(self.dm, self.plugins, self.root_dir)
+        self.pages.addWidget(self.lab_page)
+
         self._build_profiles_page()
         self._build_integrations_page()
         self._build_diag_page()
         self._build_settings_page()
 
+        self._setup_tray()
         self.refresh_devices()
 
     def _card(self, title: str) -> tuple[QFrame, QVBoxLayout]:
@@ -588,6 +615,8 @@ class NexusMainWindow(QMainWindow):
             ],
         }
         self.diag_text.setPlainText(json.dumps(diag_payload, indent=2, ensure_ascii=False))
+        if hasattr(self, "lab_page"):
+            self.lab_page.refresh_lab()
         self._refresh_canvases()
 
     def _refresh_canvases(self) -> None:
@@ -780,7 +809,47 @@ class NexusMainWindow(QMainWindow):
             self.engine.set_paused(bool(self.windowState() & Qt.WindowState.WindowMinimized))
         super().changeEvent(event)
 
+    def _init_plugins(self) -> PluginRegistry:
+        reg = PluginRegistry()
+        for pid, name, ver, vendor, ids in [
+            ("elg_kaus", "ELG KAUS Wireless Plugin", "3.0.0", "ELG / Telink", ["248A:8208", "248A:8373"]),
+            ("openrgb_sdk", "OpenRGB SDK Client Plugin", "3.0.0", "OpenRGB (GPLv2 TCP)", ["127.0.0.1:6742"]),
+            ("win_dyn_light", "Windows Dynamic Lighting Probe", "3.0.0", "Microsoft", ["HKCU\\Software\\Microsoft\\Lighting"]),
+        ]:
+            class _BuiltinPlugin(NexusPlugin):
+                def __init__(self, m): self._m = m
+                @property
+                def metadata(self): return self._m
+                def initialize(self): return True
+                def read_state(self): return {"status": "ready"}
+                def shutdown(self): pass
+            reg.register(_BuiltinPlugin(PluginMetadata(pid, name, ver, vendor, ids)))
+        return reg
+
+    def _setup_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = None
+            return
+        self.tray = QSystemTrayIcon(create_nexus_icon(32), self)
+        menu = QMenu()
+        menu.addAction("Abrir NEXUS Studio 3.0", self.showNormal)
+        menu.addAction("Aplicar #00FF66", self._quick_emerald)
+        menu.addAction("Desligar Iluminação", self._turn_off_all)
+        menu.addSeparator()
+        menu.addAction("Encerrar Completamente", self._quit_completely)
+        self.tray.setContextMenu(menu)
+        self.tray.setToolTip("NEXUS Studio 3.0 — Your hardware. Your rules.")
+        self.tray.show()
+
+    def _quit_completely(self) -> None:
+        self._force_quit = True
+        self.close()
+
     def closeEvent(self, event) -> None:
         self.engine.stop_effect()
+        self.monitor.shutdown()
+        self.plugins.shutdown_all()
         self.dm.shutdown()
+        if getattr(self, "tray", None):
+            self.tray.hide()
         super().closeEvent(event)

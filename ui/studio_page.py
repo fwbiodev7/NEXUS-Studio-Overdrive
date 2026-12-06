@@ -29,22 +29,26 @@ class StudioPreviewBar(QWidget):
         super().__init__(parent)
         self.setFixedHeight(44)
         self._scene: StudioScene = StudioScene("empty", "Vazio", [])
-        self._start = time.monotonic()
+        self._t_sec = 0.0
+        self._playing = True
 
     def set_scene(self, scene: StudioScene) -> None:
         self._scene = scene
+        self.update()
+
+    def set_time(self, t_sec: float) -> None:
+        self._t_sec = t_sec
         self.update()
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        t_sec = time.monotonic() - self._start
         slices = 28
         sw = w / slices
         for i in range(slices):
             x = (i + 0.5) / slices
-            col = evaluate_scene(self._scene, t_sec, x, 0.5)
+            col = evaluate_scene(self._scene, self._t_sec, x, 0.5)
             p.fillRect(int(i * sw), 0, int(sw) + 2, h, QColor(col.r, col.g, col.b))
 
 
@@ -127,7 +131,7 @@ class NexusStudioPage(QWidget):
         rl.addWidget(self.eff_combo)
 
         self.blend_combo = QComboBox()
-        self.blend_combo.addItems(["normal", "add", "screen"])
+        self.blend_combo.addItems(["normal", "add", "screen", "multiply", "overlay", "max", "min"])
         self.blend_combo.currentTextChanged.connect(self._update_layer)
         rl.addWidget(QLabel("Modo de Mesclagem (Blend):"))
         rl.addWidget(self.blend_combo)
@@ -157,7 +161,30 @@ class NexusStudioPage(QWidget):
 
         root.addLayout(body, 1)
 
+        # Bottom Timeline Bar
+        tl_card = QFrame()
+        tl_card.setObjectName("Card")
+        tll = QHBoxLayout(tl_card)
+        tll.setContentsMargins(14, 8, 14, 8)
+        self.tl_play_btn = QPushButton("Pausar")
+        self.tl_play_btn.clicked.connect(self._toggle_play)
+        self.tl_reset_btn = QPushButton("Reinício")
+        self.tl_reset_btn.clicked.connect(self._reset_timeline)
+        self.tl_slider = QSlider(Qt.Orientation.Horizontal)
+        self.tl_slider.setRange(0, 100)
+        self.tl_slider.valueChanged.connect(self._on_scrub)
+        self.tl_time_lbl = QLabel("0.0s / 10.0s")
+        self.tl_time_lbl.setFixedWidth(90)
+        tll.addWidget(QLabel("Timeline:"))
+        tll.addWidget(self.tl_play_btn)
+        tll.addWidget(self.tl_reset_btn)
+        tll.addWidget(self.tl_slider, 1)
+        tll.addWidget(self.tl_time_lbl)
+        root.addWidget(tl_card)
+
         self._updating_ui = False
+        self._playing = True
+        self._t_sec = 0.0
         self._reload_layers()
 
         self._timer = QTimer(self)
@@ -166,11 +193,32 @@ class NexusStudioPage(QWidget):
         self._timer.start()
 
     def _tick_preview(self) -> None:
-        if self.isVisible():
+        if self.isVisible() and self._playing:
+            self._t_sec = (self._t_sec + 0.05) % max(1.0, self._scene.duration_sec)
+            self._updating_ui = True
+            self.tl_slider.setValue(int((self._t_sec / max(1.0, self._scene.duration_sec)) * 100))
+            self._updating_ui = False
+            self.tl_time_lbl.setText(f"{self._t_sec:.1f}s / {self._scene.duration_sec:.1f}s")
             if self.chk_cpu.isChecked() and self._scene.layers:
                 load = int(max(10, min(100, sample_cpu_load_percent())))
                 self._scene.layers[0].speed = load
-            self.preview_bar.update()
+            self.preview_bar.set_time(self._t_sec)
+
+    def _toggle_play(self) -> None:
+        self._playing = not self._playing
+        self.tl_play_btn.setText("Pausar" if self._playing else "Reproduzir")
+
+    def _reset_timeline(self) -> None:
+        self._t_sec = 0.0
+        self.preview_bar.set_time(0.0)
+        self.tl_time_lbl.setText(f"0.0s / {self._scene.duration_sec:.1f}s")
+
+    def _on_scrub(self, val: int) -> None:
+        if self._updating_ui:
+            return
+        self._t_sec = (val / 100.0) * max(1.0, self._scene.duration_sec)
+        self.tl_time_lbl.setText(f"{self._t_sec:.1f}s / {self._scene.duration_sec:.1f}s")
+        self.preview_bar.set_time(self._t_sec)
 
     def _reload_layers(self) -> None:
         self.layer_list.clear()

@@ -6,5 +6,6 @@
   "mode": "static",
   "brightness": 100,
   "speed": 35,
-  "description": "Verde esmeralda uniforme com brilho máximo e acento místico."
+  "description": "Verde esmeralda uniforme com brilho máximo e acento místico.",
+  "schema_version": "3.0"
 }

@@ -35,11 +35,14 @@ def main():
         (0, "01_inicio"),
         (1, "02_meu_setup"),
         (2, "03_iluminacao"),
-        (3, "04_perifericos_kaus"),
-        (4, "05_efeitos"),
-        (5, "06_nexus_studio"),
-        (6, "07_perfis"),
-        (8, "08_diagnostico"),
+        (3, "04_control_center_kaus"),
+        (4, "05_biblioteca"),
+        (5, "06_lighting_studio"),
+        (6, "07_nexus_sync"),
+        (7, "08_performance"),
+        (8, "09_device_lab"),
+        (9, "10_perfis"),
+        (11, "11_diagnostico"),
     ]:
         win.nav.setCurrentRow(idx)
         app.processEvents()

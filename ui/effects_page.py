@@ -58,10 +58,10 @@ class EffectsLibraryPage(QWidget):
         root.setSpacing(12)
 
         top = QHBoxLayout()
-        title = QLabel("Biblioteca Criativa de Efeitos & Coleção DARKLIGHT")
+        title = QLabel("NEXUS Library — Biblioteca Procedural (62 Efeitos & Coleção DARKLIGHT)")
         title.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
         self.cat_combo = QComboBox()
-        self.cat_combo.addItems(["Todos", "Coleção DARKLIGHT", "Clássicos", "Naturais", "Tecnológicos", "Cinematográficos"])
+        self.cat_combo.addItems(["Todos", "DARKLIGHT", "Clássicos", "Natureza", "Cosmos", "Tecnologia", "Cinematográficos", "Minimalistas"])
         self.cat_combo.currentTextChanged.connect(self._rebuild_grid)
         top.addWidget(title)
         top.addStretch()

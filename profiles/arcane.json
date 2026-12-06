@@ -6,5 +6,6 @@
   "mode": "pulse",
   "brightness": 95,
   "speed": 45,
-  "description": "Verde intenso e branco esverdeado com pulsação orgânica."
+  "description": "Verde intenso e branco esverdeado com pulsação orgânica.",
+  "schema_version": "3.0"
 }

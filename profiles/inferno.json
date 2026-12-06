@@ -6,5 +6,6 @@
   "mode": "flame",
   "brightness": 100,
   "speed": 60,
-  "description": "Vermelho, laranja e amarelo simulando chama orgânica."
+  "description": "Vermelho, laranja e amarelo simulando chama orgânica.",
+  "schema_version": "3.0"
 }

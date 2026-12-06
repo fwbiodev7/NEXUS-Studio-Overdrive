@@ -6,5 +6,6 @@
   "mode": "off",
   "brightness": 0,
   "speed": 0,
-  "description": "Iluminação desligada ou brilho mínimo para estética discreta."
+  "description": "Iluminação desligada ou brilho mínimo para estética discreta.",
+  "schema_version": "3.0"
 }

@@ -6,5 +6,6 @@
   "mode": "transition",
   "brightness": 100,
   "speed": 65,
-  "description": "Azul elétrico e roxo neon com transições sincronizadas."
+  "description": "Azul elétrico e roxo neon com transições sincronizadas.",
+  "schema_version": "3.0"
 }

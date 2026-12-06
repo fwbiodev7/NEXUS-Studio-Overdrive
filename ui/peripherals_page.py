@@ -202,7 +202,7 @@ class PeripheralsPage(QWidget):
         card, cl = self._card("Estágios de DPI & Polling Rate")
         self.dpi_spins: List[QSpinBox] = []
         self.dpi_active_combo = QComboBox()
-        defaults = [800, 1600, 2400, 3200]
+        defaults = [400, 800, 1600, 2400, 3200, 4800, 6400]
         for i, val in enumerate(defaults):
             row = QHBoxLayout()
             lbl = QLabel(f"Estágio {i + 1}:")
@@ -405,10 +405,10 @@ class PeripheralsPage(QWidget):
         self.notify.emit(f"{r1.message} | Polling atualizado.", "info" if r1.status == ApplyStatus.SENT else "error")
 
     def _reset_dpi_defaults(self) -> None:
-        for sp, val in zip(self.dpi_spins, [800, 1600, 2400, 3200]):
+        for sp, val in zip(self.dpi_spins, [400, 800, 1600, 2400, 3200, 4800, 6400]):
             sp.setValue(val)
-        self.dpi_active_combo.setCurrentIndex(1)
-        self.notify.emit("Valores padrão de DPI restaurados na prévia.", "info")
+        self.dpi_active_combo.setCurrentIndex(2)
+        self.notify.emit("7 estágios padrão de DPI restaurados na prévia.", "info")
 
     def _apply_sensor(self) -> None:
         ctrl = self._kaus_ctrl()

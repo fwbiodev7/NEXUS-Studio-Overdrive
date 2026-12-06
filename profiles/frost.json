@@ -6,5 +6,6 @@
   "mode": "transition",
   "brightness": 90,
   "speed": 30,
-  "description": "Azul gelo e branco puro com transições cristalinas suaves."
+  "description": "Azul gelo e branco puro com transições cristalinas suaves.",
+  "schema_version": "3.0"
 }
