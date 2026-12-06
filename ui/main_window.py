@@ -153,19 +153,19 @@ class NexusMainWindow(QMainWindow):
         self.nav = QListWidget()
         self.nav.setObjectName("NavList")
         self._nav_items = [
-            ("◈", PT_BR["nav_home"]),
-            ("⊞", PT_BR["nav_setup"]),
-            ("◉", PT_BR["nav_lighting"]),
-            ("◫", "Control Center"),
-            ("✦", "Biblioteca (62)"),
-            ("✧", "Lighting Studio"),
-            ("⚡", "NEXUS Sync"),
-            ("◔", "Performance"),
-            ("⛭", "Device Lab"),
-            ("▤", PT_BR["nav_profiles"]),
-            ("⇄", PT_BR["nav_integrations"]),
-            ("◷", PT_BR["nav_diagnostics"]),
-            ("⚙", PT_BR["nav_settings"]),
+            ("[01]", PT_BR["nav_home"]),
+            ("[02]", PT_BR["nav_setup"]),
+            ("[03]", PT_BR["nav_lighting"]),
+            ("[04]", "Control Center"),
+            ("[05]", "Biblioteca (62)"),
+            ("[06]", "Lighting Studio"),
+            ("[07]", "NEXUS Sync"),
+            ("[08]", "Performance"),
+            ("[09]", "Device Lab"),
+            ("[10]", PT_BR["nav_profiles"]),
+            ("[11]", PT_BR["nav_integrations"]),
+            ("[12]", PT_BR["nav_diagnostics"]),
+            ("[13]", PT_BR["nav_settings"]),
         ]
         for icon, label in self._nav_items:
             self.nav.addItem(QListWidgetItem(f"{icon}  {label}"))
