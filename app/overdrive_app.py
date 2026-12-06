@@ -1,18 +1,10 @@
 """NEXUS STUDIO 4.0 — PROJECT OVERDRIVE Desktop Host (QWebEngineView + Local Python API)."""
 import gc
-import os
 import sys
 from pathlib import Path
 
-os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
-os.environ.setdefault(
-    "QTWEBENGINE_CHROMIUM_FLAGS",
-    "--no-sandbox --disable-extensions --disable-background-networking --js-flags=--max-old-space-size=128",
-)
-
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QColor
-from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
 
@@ -61,10 +53,6 @@ class OverdriveWindow(QMainWindow):
 
 def main() -> int:
     app = QApplication(sys.argv)
-    profile = QWebEngineProfile.defaultProfile()
-    profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
-    profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies)
-    profile.clearHttpCache()
     runtime = NexusBackendRuntime(ROOT)
     gc.collect()
     srv, port = start_api_server(runtime, BUNDLE_ROOT / "frontend" / "dist")
