@@ -1,0 +1,58 @@
+"""NEXUS STUDIO 4.0 — PROJECT OVERDRIVE Desktop Host (QWebEngineView + Local Python API)."""
+import sys
+from pathlib import Path
+from PySide6.QtCore import QUrl
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication, QMainWindow, QMenu, QSystemTrayIcon
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from app.api_server import NexusBackendRuntime, start_api_server
+from ui.theme import create_nexus_icon
+
+
+class OverdriveWindow(QMainWindow):
+    def __init__(self, url: str, runtime: NexusBackendRuntime, srv):
+        super().__init__()
+        self._runtime = runtime
+        self._srv = srv
+        self.setWindowTitle("NEXUS STUDIO 4.0 — PROJECT OVERDRIVE | Your hardware. Your rules.")
+        self.setWindowIcon(create_nexus_icon(64))
+        self.resize(1360, 840)
+        self.setMinimumSize(1024, 680)
+
+        self.web = QWebEngineView(self)
+        self.web.setUrl(QUrl(url))
+        self.setCentralWidget(self.web)
+
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = QSystemTrayIcon(create_nexus_icon(32), self)
+            menu = QMenu()
+            menu.addAction("Abrir NEXUS Studio 4.0", self.showNormal)
+            menu.addAction("Encerrar", self.close)
+            self.tray.setContextMenu(menu)
+            self.tray.show()
+        else:
+            self.tray = None
+
+    def closeEvent(self, event) -> None:
+        self._srv.shutdown()
+        self._runtime.shutdown()
+        if self.tray:
+            self.tray.hide()
+        super().closeEvent(event)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    runtime = NexusBackendRuntime(ROOT)
+    srv, port = start_api_server(runtime, ROOT / "frontend" / "dist")
+    win = OverdriveWindow(f"http://127.0.0.1:{port}/", runtime, srv)
+    win.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
