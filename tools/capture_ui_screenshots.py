@@ -31,7 +31,16 @@ def main():
     out_dir = ROOT / "docs" / "screenshots"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    for idx, name in [(0, "01_inicio"), (1, "02_meu_setup"), (2, "03_iluminacao"), (3, "04_dispositivos"), (5, "05_perfis")]:
+    for idx, name in [
+        (0, "01_inicio"),
+        (1, "02_meu_setup"),
+        (2, "03_iluminacao"),
+        (3, "04_perifericos_kaus"),
+        (4, "05_efeitos"),
+        (5, "06_nexus_studio"),
+        (6, "07_perfis"),
+        (8, "08_diagnostico"),
+    ]:
         win.nav.setCurrentRow(idx)
         app.processEvents()
         pix = win.grab()

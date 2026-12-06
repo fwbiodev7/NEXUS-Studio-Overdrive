@@ -19,6 +19,7 @@ from devices.elg_kaus.protocol import (
     KAUS_USAGE,
     KAUS_USAGE_PAGE,
     KAUS_VID,
+    build_button_map_packet,
     build_dpi_packet,
     build_lighting_mode_packet,
     build_system_packet,
@@ -90,12 +91,12 @@ class ElgKausController(DeviceController):
         return ApplyResult(
             status=ApplyStatus.UNSUPPORTED,
             device_id=self._info.device_id,
-            message=(
-                f"Custom static RGB ({color.to_hex()}) is not confirmed on ELG KAUS: "
-                "MouseHub.exe does not serialize RGB color bytes (0x40F9F0). "
-                "Use preset mode selection or authorize a physical mode test first."
-            ),
+            message="Mouse mantém efeito nativo (RGB customizado não suportado pelo hardware).",
         )
+
+    def apply_buttons(self, slots: list[int]) -> ApplyResult:
+        pkt = build_button_map_packet(slots)
+        return self._send_packet(pkt, "Mapeamento de botões aplicado no mouse.")
 
     def apply_mode(
         self, mode_id: int, brightness: int = 100, speed: int = 50, color: Optional[RgbColor] = None

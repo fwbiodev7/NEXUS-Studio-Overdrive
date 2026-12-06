@@ -1,0 +1,50 @@
+{
+  "scene_id": "deus_das_historias_studio",
+  "name": "Deus das Histórias (Camadas)",
+  "layers": [
+    {
+      "layer_id": "l1",
+      "name": "Base Esmeralda",
+      "effect_id": "breathing",
+      "palette_hex": [
+        "#002B18",
+        "#00A86B"
+      ],
+      "blend_mode": "normal",
+      "opacity": 1.0,
+      "speed": 25,
+      "direction_deg": 0.0,
+      "enabled": true
+    },
+    {
+      "layer_id": "l2",
+      "name": "Onda Mágica",
+      "effect_id": "wave",
+      "palette_hex": [
+        "#00FF66",
+        "#002B18"
+      ],
+      "blend_mode": "add",
+      "opacity": 0.65,
+      "speed": 45,
+      "direction_deg": 0.0,
+      "enabled": true
+    },
+    {
+      "layer_id": "l3",
+      "name": "Partículas Arcanas",
+      "effect_id": "stars",
+      "palette_hex": [
+        "#000000",
+        "#D9FFE8"
+      ],
+      "blend_mode": "screen",
+      "opacity": 0.55,
+      "speed": 50,
+      "direction_deg": 0.0,
+      "enabled": true
+    }
+  ],
+  "duration_sec": 10.0,
+  "loop": true
+}

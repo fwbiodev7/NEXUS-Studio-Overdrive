@@ -23,10 +23,12 @@ from core.capability_manager.models import (
 from core.device_manager.manager import DeviceManager
 from core.i18n.pt_br import translate_cap, translate_status
 from core.integrations.managers import OpenRgbManager, SignalRgbConflictManager
+from core.effects.library import EFFECT_LIBRARY, evaluate_effect
+from core.effects.studio import StudioLayer, StudioPresetStore, StudioScene, blend_colors, evaluate_scene
 from core.lighting_engine.engine import EFFECT_NAMES, LightingEngine, compute_effect_color
 from core.profiles.presets import ProfileManager
 from devices.elg_kaus.device import ElgKausController
-from devices.elg_kaus.protocol import KAUS_PID_24G, KAUS_REPORT_LEN, KAUS_USAGE_PAGE, KAUS_VID
+from devices.elg_kaus.protocol import KAUS_PID_24G, KAUS_REPORT_LEN, KAUS_USAGE_PAGE, KAUS_VID, build_button_map_packet
 
 
 class MockTransport:
@@ -149,3 +151,29 @@ def test_managers_read_only():
     assert om.stop_managed_server()["ok"] is False
     sm = SignalRgbConflictManager()
     assert len(sm.affected_devices()) >= 2
+
+
+def test_expanded_library_studio_and_kaus_buttons(tmp_path):
+    assert len(EFFECT_LIBRARY) >= 40
+    dl = [e for e in EFFECT_LIBRARY if e.category == "Coleção DARKLIGHT"]
+    assert len(dl) == 6
+    for e in EFFECT_LIBRARY:
+        pal = [RgbColor.from_hex(h) for h in e.palette]
+        c = evaluate_effect(e.effect_id, pal, 1.5, e.default_speed or 50, 0.3, 0.7)
+        assert isinstance(c, RgbColor)
+
+    b = blend_colors(RgbColor(10, 20, 30), RgbColor(100, 200, 50), "add", 0.5)
+    assert b == RgbColor(60, 120, 55)
+
+    store = StudioPresetStore(tmp_path / "studio")
+    scenes = store.list_scenes()
+    assert len(scenes) >= 1
+    c_scene = evaluate_scene(scenes[0], 2.0, 0.5, 0.5)
+    assert isinstance(c_scene, RgbColor)
+
+    pkt = build_button_map_packet([0x00011000, 0x00021000, 0x00041000, 0x00101000, 0x00081000])
+    assert len(pkt) == 33 and pkt[:4] == b"\x0c\x08\x14\x00"
+    tr = MockTransport()
+    ctrl = ElgKausController(_kaus_iface(), transport=tr)
+    res = ctrl.apply_buttons([0x00011000, 0x00021000, 0x00041000, 0x00101000, 0x00081000])
+    assert res.status == ApplyStatus.SENT

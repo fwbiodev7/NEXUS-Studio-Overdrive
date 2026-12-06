@@ -14,14 +14,46 @@ REPORT_ID = 0x0C
 # Modes observed in MouseHub.exe (t_light_data & 1033.lan)
 # Note: MouseHub.exe (0x40F9F0) only serializes mode_id into byte 5.
 KAUS_LIGHTING_MODES: Dict[int, str] = {
-    0: "Lights Off",
-    1: "Static (DB Mode 1 — unverified on HW)",
-    2: "Breathing (DB Mode 2)",
-    3: "Spectrum Cycle (DB Mode 3)",
-    4: "Flowing Light (DB Mode 4)",
-    5: "Running Light (DB Mode 5)",
-    6: "Neon (DB Mode 6)",
+    0: "Desligado",
+    1: "Estático Monocromático (Modo 1)",
+    2: "Respiração",
+    3: "Espectro",
+    4: "Fluxo",
+    5: "Corrida",
+    6: "Neon",
 }
+
+KAUS_BUTTON_NAMES: Dict[int, str] = {
+    0: "Botão Esquerdo",
+    1: "Botão Direito",
+    2: "Scroll (Meio)",
+    3: "Voltar (Lateral)",
+    4: "Avançar (Lateral)",
+}
+
+KAUS_POLLING_RATES: Dict[int, str] = {
+    1: "125 Hz (Economia de bateria)",
+    2: "250 Hz (Uso geral)",
+    3: "500 Hz (Equilibrado)",
+    4: "1000 Hz (Máxima responsividade)",
+}
+
+
+def build_button_map_packet(slots: List[int]) -> bytes:
+    """Build 0C 08 14 00 <4B * 5 slots> button mapping packet (observed at 0x40F220).
+    Default slots: [0x00011000, 0x00021000, 0x00041000, 0x00101000, 0x00081000]
+    """
+    if len(slots) != 5:
+        raise ValueError("slots must have 5 entries")
+    pkt = bytearray(KAUS_REPORT_LEN)
+    pkt[0] = REPORT_ID
+    pkt[1] = 0x08
+    pkt[2] = 0x14
+    pkt[3] = 0x00
+    for i, val in enumerate(slots):
+        off = 4 + i * 4
+        pkt[off:off + 4] = int(val).to_bytes(4, "little")
+    return bytes(pkt)
 
 
 def build_query_packet() -> bytes:

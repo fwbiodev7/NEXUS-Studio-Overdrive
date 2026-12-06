@@ -31,7 +31,10 @@ from core.lighting_engine.engine import EFFECT_NAMES, LightingEngine
 from core.profiles.presets import LightingPreset, ProfileManager
 from devices.elg_kaus.protocol import KAUS_LIGHTING_MODES
 from ui.color_picker import ProColorEditor
+from ui.effects_page import EffectsLibraryPage
+from ui.peripherals_page import PeripheralsPage
 from ui.setup_canvas import SetupCanvas
+from ui.studio_page import NexusStudioPage
 from ui.theme import NEXUS_V2_QSS, NexusLogo, ToastBanner
 
 
@@ -103,8 +106,9 @@ class NexusMainWindow(QMainWindow):
             ("◈", PT_BR["nav_home"]),
             ("⊞", PT_BR["nav_setup"]),
             ("◉", PT_BR["nav_lighting"]),
-            ("◫", PT_BR["nav_devices"]),
-            ("✦", PT_BR["nav_effects"]),
+            ("◫", "Periféricos"),
+            ("✦", "Efeitos"),
+            ("✧", "NEXUS Studio"),
             ("▤", PT_BR["nav_profiles"]),
             ("⇄", PT_BR["nav_integrations"]),
             ("◷", PT_BR["nav_diagnostics"]),
@@ -159,8 +163,18 @@ class NexusMainWindow(QMainWindow):
         self._build_home_page()
         self._build_setup_page()
         self._build_lighting_page()
-        self._build_devices_page()
-        self._build_effects_page()
+        self.peripherals_page = PeripheralsPage(self.dm, self.root_dir)
+        self.peripherals_page.notify.connect(self.toast.show_message)
+        self.pages.addWidget(self.peripherals_page)
+
+        self.effects_page = EffectsLibraryPage()
+        self.effects_page.effectSelected.connect(self._apply_library_effect)
+        self.pages.addWidget(self.effects_page)
+
+        self.studio_page = NexusStudioPage(self.engine, self.root_dir)
+        self.studio_page.notify.connect(self.toast.show_message)
+        self.pages.addWidget(self.studio_page)
+
         self._build_profiles_page()
         self._build_integrations_page()
         self._build_diag_page()
@@ -560,20 +574,6 @@ class NexusMainWindow(QMainWindow):
         wdl = next((b for b in self.dm.backends if b.name == "windows_dynamic_lighting"), None)
         self.int_wdl_lbl.setText(wdl.status if wdl else "Indisponível")
 
-        # Update dynamic device cards in Dispositivos page
-        while self.dev_list_holder.count():
-            it = self.dev_list_holder.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
-        for d in devs:
-            c, cl = self._card(f"{d.name}  ({d.category.upper()})")
-            caps_str = ", ".join(f"{k}={translate_cap(v)}" for k, v in d.capabilities.to_dict().items() if v != "unsupported")
-            lbl = QLabel(f"Backend: {d.backend} | Conexão: {d.connection}\nCapacidades: {caps_str}\n{d.notes}")
-            lbl.setWordWrap(True)
-            lbl.setStyleSheet("color: #95A59B;")
-            cl.addWidget(lbl)
-            self.dev_list_holder.addWidget(c)
-
         # Update Diagnostics JSON
         diag_payload = {
             "backends": {b.name: b.status for b in self.dm.backends},
@@ -676,6 +676,15 @@ class NexusMainWindow(QMainWindow):
             "\n".join(f"[{translate_status(r.status.value)}] {r.device_id}: {r.message}" for r in results)
         )
         self.toast.show_message(f"Preset '{preset.name}' aplicado aos dispositivos compatíveis.", "info")
+        self._refresh_canvases()
+
+    def _apply_library_effect(self, eff) -> None:
+        pal = [RgbColor.from_hex(h) for h in eff.palette]
+        p = pal[0] if pal else self._preview_color
+        s = pal[1] if len(pal) > 1 else RgbColor(0, 0, 0)
+        res = self.engine.start_effect(eff.effect_id, p, s, self._brightness, eff.default_speed or self._speed)
+        sent = sum(1 for r in res if r.status == ApplyStatus.SENT)
+        self.toast.show_message(f"Efeito '{eff.name}' aplicado em {sent} dispositivo(s) Direct Mode.", "info")
         self._refresh_canvases()
 
     def _start_effect(self, eid: str, label: str) -> None:
