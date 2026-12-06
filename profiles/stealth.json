@@ -1,0 +1,10 @@
+{
+  "preset_id": "stealth",
+  "name": "Stealth",
+  "primary_hex": "#000000",
+  "secondary_hex": "#0A120E",
+  "mode": "off",
+  "brightness": 0,
+  "speed": 0,
+  "description": "Iluminação desligada ou brilho mínimo para estética discreta."
+}

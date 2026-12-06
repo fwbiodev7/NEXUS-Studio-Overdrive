@@ -1,0 +1,10 @@
+{
+  "preset_id": "arcane",
+  "name": "Arcane",
+  "primary_hex": "#39FF14",
+  "secondary_hex": "#D9FFE6",
+  "mode": "pulse",
+  "brightness": 95,
+  "speed": 45,
+  "description": "Verde intenso e branco esverdeado com pulsação orgânica."
+}

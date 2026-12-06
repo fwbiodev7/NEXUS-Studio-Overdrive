@@ -1,0 +1,10 @@
+{
+  "preset_id": "pure_white",
+  "name": "Pure White",
+  "primary_hex": "#FFFFFF",
+  "secondary_hex": "#DCE6E0",
+  "mode": "static",
+  "brightness": 90,
+  "speed": 0,
+  "description": "Branco uniforme minimalista."
+}

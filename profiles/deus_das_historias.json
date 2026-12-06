@@ -1,0 +1,10 @@
+{
+  "preset_id": "deus_das_historias",
+  "name": "Deus das Histórias",
+  "primary_hex": "#00FF66",
+  "secondary_hex": "#7CFFB2",
+  "mode": "static",
+  "brightness": 100,
+  "speed": 35,
+  "description": "Verde esmeralda uniforme com brilho máximo e acento místico."
+}

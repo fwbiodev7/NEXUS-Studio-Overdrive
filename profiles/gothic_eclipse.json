@@ -1,0 +1,10 @@
+{
+  "preset_id": "gothic_eclipse",
+  "name": "Gothic Eclipse",
+  "primary_hex": "#B80024",
+  "secondary_hex": "#FF1744",
+  "mode": "breathing",
+  "brightness": 85,
+  "speed": 25,
+  "description": "Vermelho carmesim profundo com pulsação lenta e sombria."
+}

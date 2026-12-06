@@ -1,0 +1,10 @@
+{
+  "preset_id": "cyberpunk",
+  "name": "Cyberpunk",
+  "primary_hex": "#00CFFF",
+  "secondary_hex": "#A020F0",
+  "mode": "transition",
+  "brightness": 100,
+  "speed": 65,
+  "description": "Azul elétrico e roxo neon com transições sincronizadas."
+}
