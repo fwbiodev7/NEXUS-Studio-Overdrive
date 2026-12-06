@@ -6,7 +6,12 @@ import time
 from pathlib import Path
 
 import psutil
+os.environ.setdefault(
+    "QTWEBENGINE_CHROMIUM_FLAGS",
+    "--disable-extensions --js-flags=--max-old-space-size=128 --disable-background-networking",
+)
 from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtWebEngineCore import QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
@@ -23,6 +28,7 @@ def main() -> int:
 
     t0 = time.perf_counter()
     app = QApplication(sys.argv)
+    QWebEngineProfile.defaultProfile().setHttpCacheType(QWebEngineProfile.HttpCacheType.NoCache)
     runtime = NexusBackendRuntime(ROOT)
     srv, port = start_api_server(runtime, ROOT / "frontend" / "dist", port=0)
     t_backend = time.perf_counter() - t0

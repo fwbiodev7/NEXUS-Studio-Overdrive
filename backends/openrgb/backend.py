@@ -233,9 +233,12 @@ class OpenRgbBackend(BackendInterface):
 
             has_direct = any(m.name.lower() == "direct" for m in modes)
             cat = OPENRGB_TYPE_MAP.get(dev_type, "accessory")
+            display_name = (
+                name if (not vendor or name.lower().startswith(vendor.lower())) else f"{vendor} {name}".strip()
+            )
             info = DeviceInfo(
                 device_id=f"openrgb_{idx}",
-                name=f"{vendor} {name}".strip() or f"OpenRGB Device #{idx}",
+                name=display_name or f"OpenRGB Device #{idx}",
                 category=cat,
                 backend="openrgb",
                 connection=location or "OpenRGB SDK",

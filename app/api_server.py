@@ -121,6 +121,8 @@ def start_api_server(runtime: NexusBackendRuntime, dist_dir: Path, port: int = 0
             if fpath.is_file():
                 data = fpath.read_bytes()
                 ctype, _ = mimetypes.guess_type(str(fpath))
+                if fpath.suffix.lower() == ".webp":
+                    ctype = "image/webp"
                 self.send_response(200)
                 self.send_header("Content-Type", ctype or "application/octet-stream")
                 self.send_header("Content-Length", str(len(data)))

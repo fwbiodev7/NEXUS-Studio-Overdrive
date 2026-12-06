@@ -1,85 +1,174 @@
 import React from "react";
 
-export const NexusHexLogo: React.FC<{ size?: number }> = ({ size = 28 }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
-    <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" fill="#101613" stroke="#00FF66" strokeWidth="2" />
-    <path d="M11 21V11L21 21V11" stroke="#B8FFD5" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+export const NexusHexLogo: React.FC<{ size?: number }> = ({ size = 34 }) => (
+  <svg width={size} height={size} viewBox="0 0 36 36" shapeRendering="crispEdges">
+    <polygon points="18,2 32,10 32,26 18,34 4,26 4,10" fill="#08160f" stroke="#00FF66" strokeWidth="2" />
+    <path d="M12 24V12H15L21 20V12H24V24H21L15 16V24H12Z" fill="#00FF66" />
   </svg>
 );
 
-export const PixelCatMascot: React.FC<{ accent?: string }> = ({ accent = "#00FF66" }) => (
-  <svg width="56" height="52" viewBox="0 0 24 22" shapeRendering="crispEdges">
-    <rect x="4" y="2" width="3" height="3" fill="#0B110E" stroke="#24362C" strokeWidth="0.5" />
-    <rect x="14" y="2" width="3" height="3" fill="#0B110E" stroke="#24362C" strokeWidth="0.5" />
-    <rect x="4" y="5" width="13" height="8" fill="#141C18" stroke="#24362C" strokeWidth="0.5" />
-    <rect x="6" y="8" width="2" height="2" fill={accent} />
-    <rect x="12" y="8" width="2" height="2" fill={accent} />
-    <rect x="5" y="13" width="11" height="7" fill="#101613" stroke="#24362C" strokeWidth="0.5" />
-    <rect x="16" y="15" width="4" height="2" fill="#141C18" />
-    <rect x="18" y="13" width="2" height="2" fill="#141C18" />
-    <rect x="2" y="20" width="18" height="2" fill={accent} opacity="0.45" />
-  </svg>
+export const PixelNavIcon: React.FC<{ id: string; active?: boolean }> = ({ id, active }) => {
+  const c = active ? "#00FF66" : "#84a090";
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" shapeRendering="crispEdges">
+      {id === "home" && (
+        <>
+          <rect x="7" y="2" width="2" height="2" fill={c} />
+          <rect x="4" y="4" width="8" height="2" fill={c} />
+          <rect x="2" y="6" width="12" height="2" fill={c} />
+          <rect x="3" y="8" width="10" height="6" fill={c} opacity="0.7" />
+          <rect x="6" y="10" width="4" height="4" fill="#050807" />
+        </>
+      )}
+      {id === "room" && (
+        <>
+          <rect x="2" y="3" width="12" height="8" fill={c} opacity="0.25" />
+          <rect x="2" y="3" width="12" height="2" fill={c} />
+          <rect x="2" y="9" width="12" height="2" fill={c} />
+          <rect x="6" y="11" width="4" height="2" fill={c} />
+          <rect x="4" y="13" width="8" height="1" fill={c} />
+        </>
+      )}
+      {id === "studio" && (
+        <>
+          <rect x="2" y="3" width="12" height="2" fill={c} />
+          <rect x="4" y="3" width="3" height="2" fill="#b8ffd5" />
+          <rect x="2" y="7" width="12" height="2" fill={c} />
+          <rect x="9" y="7" width="3" height="2" fill="#b8ffd5" />
+          <rect x="2" y="11" width="12" height="2" fill={c} />
+          <rect x="6" y="11" width="3" height="2" fill="#b8ffd5" />
+        </>
+      )}
+      {id === "worlds" && (
+        <>
+          <rect x="5" y="2" width="6" height="2" fill={c} />
+          <rect x="3" y="4" width="10" height="8" fill={c} opacity="0.3" />
+          <rect x="3" y="4" width="2" height="8" fill={c} />
+          <rect x="11" y="4" width="2" height="8" fill={c} />
+          <rect x="5" y="12" width="6" height="2" fill={c} />
+          <rect x="6" y="6" width="4" height="4" fill={c} />
+        </>
+      )}
+      {id === "library" && (
+        <>
+          <rect x="2" y="2" width="5" height="5" fill={c} />
+          <rect x="9" y="2" width="5" height="5" fill={c} opacity="0.7" />
+          <rect x="2" y="9" width="5" height="5" fill={c} opacity="0.7" />
+          <rect x="9" y="9" width="5" height="5" fill={c} />
+        </>
+      )}
+      {id === "control" && (
+        <>
+          <rect x="5" y="2" width="6" height="12" fill={c} opacity="0.3" />
+          <rect x="5" y="2" width="6" height="2" fill={c} />
+          <rect x="7" y="4" width="2" height="4" fill={c} />
+          <rect x="4" y="4" width="1" height="8" fill={c} />
+          <rect x="11" y="4" width="1" height="8" fill={c} />
+          <rect x="5" y="12" width="6" height="2" fill={c} />
+        </>
+      )}
+      {id === "sync" && (
+        <>
+          <rect x="3" y="4" width="10" height="2" fill={c} />
+          <rect x="11" y="2" width="2" height="2" fill={c} />
+          <rect x="3" y="10" width="10" height="2" fill={c} />
+          <rect x="3" y="12" width="2" height="2" fill={c} />
+        </>
+      )}
+      {id === "performance" && (
+        <>
+          <rect x="2" y="9" width="3" height="5" fill={c} />
+          <rect x="6" y="5" width="3" height="9" fill={c} />
+          <rect x="10" y="2" width="3" height="12" fill={c} />
+        </>
+      )}
+      {id === "lab" && (
+        <>
+          <rect x="5" y="2" width="6" height="2" fill={c} />
+          <rect x="6" y="4" width="4" height="4" fill={c} opacity="0.4" />
+          <rect x="4" y="8" width="8" height="6" fill={c} />
+        </>
+      )}
+      {id === "bridge" && (
+        <>
+          <rect x="4" y="3" width="8" height="10" fill={c} opacity="0.35" />
+          <rect x="2" y="5" width="2" height="2" fill={c} />
+          <rect x="2" y="9" width="2" height="2" fill={c} />
+          <rect x="12" y="5" width="2" height="2" fill={c} />
+          <rect x="12" y="9" width="2" height="2" fill={c} />
+          <rect x="6" y="6" width="4" height="4" fill={c} />
+        </>
+      )}
+    </svg>
+  );
+};
+
+export const NyxMascotWidget: React.FC<{ gpuTemp?: number | null; collapsed?: boolean }> = ({
+  gpuTemp,
+  collapsed,
+}) => (
+  <div
+    style={{
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: collapsed ? "8px 4px" : "8px 10px",
+      background: "#08100c",
+      border: "1px solid var(--border)",
+      borderRadius: 4,
+      marginTop: 8,
+    }}
+  >
+    <img src="/assets/nyx-mascot.png" alt="Nyx" className="nyx-img pixel-img" style={{ width: collapsed ? 40 : 52, height: collapsed ? 40 : 52 }} />
+    {!collapsed && (
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontFamily: "Consolas", fontWeight: 800, color: "var(--primary)", fontSize: 12 }}>
+          Nyx <span className="muted" style={{ fontWeight: 400 }}>· Guardiã</span>
+        </div>
+        <div className="muted" style={{ fontSize: 11, fontFamily: "Consolas" }}>
+          GPU {gpuTemp != null ? `${Math.round(gpuTemp)}°C` : "--"} · 5V OK
+        </div>
+      </div>
+    )}
+  </div>
 );
 
-export const PixelRoomSvg: React.FC<{
-  glow: string;
-  onSelectDevice?: (hint: string) => void;
-}> = ({ glow, onSelectDevice }) => (
-  <svg viewBox="0 0 560 230" width="100%" height="100%" style={{ display: "block", background: "#090E0C", borderRadius: 6 }}>
-    {/* Window + Cyberpunk Skyline */}
-    <rect x="70" y="14" width="210" height="118" fill="#0D1722" stroke="#24362C" strokeWidth="2" />
-    <rect x="86" y="76" width="22" height="56" fill="#132130" />
-    <rect x="114" y="52" width="28" height="80" fill="#162738" />
-    <rect x="148" y="64" width="24" height="68" fill="#132130" />
-    <rect x="180" y="42" width="32" height="90" fill="#162738" />
-    <rect x="220" y="70" width="26" height="62" fill="#132130" />
-    <rect x="120" y="62" width="4" height="4" fill="#E6B450" />
-    <rect x="188" y="54" width="4" height="4" fill={glow} />
+export const deviceSpritePath = (category: string, name: string): string => {
+  const n = (category + " " + name).toLowerCase();
+  if (n.includes("mouse") || n.includes("kaus")) return "/assets/hardware/mouse.png";
+  if (n.includes("teclado") || n.includes("keyboard") || n.includes("semico")) return "/assets/hardware/keyboard.png";
+  if (n.includes("ram") || n.includes("fury") || n.includes("dram")) return "/assets/hardware/ram.png";
+  if (n.includes("gpu") || n.includes("rtx") || n.includes("geforce")) return "/assets/hardware/gpu.png";
+  if (n.includes("bridge") || n.includes("esp32")) return "/assets/hardware/esp32.png";
+  return "/assets/hardware/mobo.png";
+};
 
-    {/* Desk */}
-    <polygon points="24,185 110,132 536,132 480,218 24,218" fill="#151E19" stroke="#283B30" strokeWidth="2" />
+export const PixelRoomInteractive: React.FC<{
+  colorHex: string;
+  onSelectPage: (page: "control" | "studio" | "sync" | "performance" | "bridge") => void;
+}> = ({ colorHex, onSelectPage }) => (
+  <div className="pixel-room-wrap">
+    <img src="/assets/pixel-room.webp" alt="NEXUS Pixel Room" className="pixel-room-img" />
+    <div className="pixel-room-aura" style={{ background: `radial-gradient(circle at 55% 55%, ${colorHex}, transparent 72%)` }} />
+    <div className="scanlines" />
 
-    {/* Monitor */}
-    <g onClick={() => onSelectDevice?.("motherboard")} style={{ cursor: "pointer" }}>
-      <rect x="126" y="52" width="142" height="84" rx="3" fill="#080C0A" stroke={glow} strokeWidth="2" />
-      <rect x="132" y="58" width="130" height="72" fill="#0B1811" />
-      <path d="M188 106V82L206 106V82" stroke={glow} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="190" y="136" width="14" height="16" fill="#24362C" />
-    </g>
-
-    {/* Keyboard (Semico) */}
-    <g onClick={() => onSelectDevice?.("keyboard")} style={{ cursor: "pointer" }}>
-      <rect x="122" y="162" width="120" height="24" rx="2" fill="#0C120F" stroke={glow} strokeWidth="1.5" />
-      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-        <rect key={i} x={128 + i * 11} y="167" width="8" height="5" fill={glow} opacity="0.8" />
-      ))}
-      <rect x="148" y="176" width="68" height="5" fill={glow} opacity="0.55" />
-    </g>
-
-    {/* Mouse (ELG KAUS) */}
-    <g onClick={() => onSelectDevice?.("mouse")} style={{ cursor: "pointer" }}>
-      <rect x="256" y="164" width="22" height="20" rx="8" fill="#0C120F" stroke={glow} strokeWidth="2" />
-      <rect x="265" y="168" width="4" height="6" rx="1" fill={glow} />
-    </g>
-
-    {/* PC Tower + Spinning RGB Fans + RAM + GPU */}
-    <g onClick={() => onSelectDevice?.("ram")} style={{ cursor: "pointer" }}>
-      <rect x="356" y="34" width="136" height="148" rx="4" fill="#0D1411" stroke="#2D4236" strokeWidth="2" />
-      <rect x="366" y="44" width="116" height="128" fill="#080C0A" stroke="#1E2D24" strokeWidth="1" />
-      {/* 2 Spinning Fans */}
-      {[78, 134].map((cy) => (
-        <g key={cy} className="spin-fan">
-          <circle cx="398" cy={cy} r="20" fill="none" stroke={glow} strokeWidth="2.5" />
-          <line x1="398" y1={cy - 16} x2="398" y2={cy + 16} stroke={glow} strokeWidth="2" opacity="0.7" />
-          <line x1="382" y1={cy} x2="414" y2={cy} stroke={glow} strokeWidth="2" opacity="0.7" />
-        </g>
-      ))}
-      {/* Kingston Fury RAM Sticks */}
-      <rect x="444" y="54" width="7" height="44" fill={glow} rx="1" />
-      <rect x="456" y="54" width="7" height="44" fill={glow} rx="1" />
-      {/* RTX 3050 GPU Shroud */}
-      <rect x="424" y="114" width="48" height="16" rx="2" fill="#17201B" stroke="#394D42" strokeWidth="1.5" />
-      <rect x="430" y="117" width="22" height="3" fill={glow} opacity="0.85" />
-    </g>
-  </svg>
+    <button className="hotspot" style={{ left: "50%", top: "48%" }} onClick={() => onSelectPage("studio")} title="Abrir Lighting Studio">
+      <span className="hotspot-dot" /> Monitor · Studio
+    </button>
+    <button className="hotspot" style={{ left: "48%", top: "73%" }} onClick={() => onSelectPage("sync")} title="Teclado Semico (Somente leitura)">
+      <span className="hotspot-dot" /> Teclado
+    </button>
+    <button className="hotspot" style={{ left: "65%", top: "74%" }} onClick={() => onSelectPage("control")} title="Configurar ELG KAUS Wireless">
+      <span className="hotspot-dot" /> ELG KAUS
+    </button>
+    <button className="hotspot" style={{ left: "83%", top: "48%" }} onClick={() => onSelectPage("sync")} title="ASUS TUF + Kingston Fury">
+      <span className="hotspot-dot" /> PC · Aura & RAM
+    </button>
+    <button className="hotspot" style={{ left: "83%", top: "64%" }} onClick={() => onSelectPage("performance")} title="Telemetria RTX 3050">
+      <span className="hotspot-dot" /> RTX 3050
+    </button>
+    <button className="hotspot" style={{ left: "26%", top: "68%" }} onClick={() => onSelectPage("bridge")} title="NEXUS Bridge 5V ARGB">
+      <span className="hotspot-dot" /> Mesa · Bridge
+    </button>
+  </div>
 );
